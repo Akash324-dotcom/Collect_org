@@ -12,18 +12,14 @@ import {
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 
-export default function ProfileScreen() {
+export default function ProfileScreen({ navigation }) {
   const [image, setImage] = useState(null);
-
-
   const [isEditing, setIsEditing] = useState(false);
-
   const [name, setName] = useState("First Name Last Name");
   const [github, setGithub] = useState("GitHub Link (if provided)");
   const [linkedin, setLinkedin] = useState("LinkedIn Link (if provided)");
   const [bio, setBio] = useState("Biography");
 
-  // Open option menu
   const openImageOptions = () => {
     Alert.alert("Profile Picture", "Choose an option", [
       { text: "Take Photo", onPress: takePhoto },
@@ -34,102 +30,80 @@ export default function ProfileScreen() {
 
   const takePhoto = async () => {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
-
     if (!permission.granted) {
       alert("Camera permission is required!");
       return;
     }
-
     const result = await ImagePicker.launchCameraAsync({
       allowsEditing: true,
       aspect: [1, 1],
       quality: 1,
     });
-
-    if (!result.canceled) {
-      setImage(result.assets[0].uri);
-    }
+    if (!result.canceled) setImage(result.assets[0].uri);
   };
 
   const pickFromGallery = async () => {
-    const permission =
-      await ImagePicker.requestMediaLibraryPermissionsAsync();
-
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
       alert("Gallery permission is required!");
       return;
     }
-
     const result = await ImagePicker.launchImageLibraryAsync({
       allowsEditing: true,
       aspect: [1, 1],
       quality: 1,
     });
-
-    if (!result.canceled) {
-      setImage(result.assets[0].uri);
-    }
+    if (!result.canceled) setImage(result.assets[0].uri);
   };
 
-return (
-    <SafeAreaView style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={styles.container}>
+  return (
+    <SafeAreaView style={styles.mainContainer}>
+      {/* MATCHING HEADER START */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.openDrawer()}>
+          <Text style={styles.menuIcon}>≡</Text>
+        </TouchableOpacity>
+        
+        <Text style={{ fontSize: 20, fontWeight: 'bold' }}>My Profile</Text>
+        
+        {/* Empty view to balance the flex layout and keep title centered */}
+        <View style={{ width: 32 }} /> 
+      </View>
+      {/* MATCHING HEADER END */}
 
-        {/* Profile Picture Section */}
+      <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.imageContainer}>
           <View style={styles.imageWrapper}>
             <Image
-              source={
-                image
-                  ? { uri: image }
-                  : { uri: "https://placedog.net/500/500" }
-              }
+              source={image ? { uri: image } : { uri: "https://placedog.net/500/500" }}
               style={styles.profileImage}
             />
-
-            <TouchableOpacity
-              style={styles.editButton}
-              onPress={openImageOptions}
-            >
+            <TouchableOpacity style={styles.editButton} onPress={openImageOptions}>
               <Text style={styles.editButtonText}>✎</Text>
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* Text Section */}
         {isEditing ? (
-          <TextInput
-            style={styles.input}
-            value={name}
-            onChangeText={setName}
-          />
+          <TextInput style={styles.input} value={name} onChangeText={setName} />
         ) : (
           <Text style={styles.displayText}>{name}</Text>
         )}
         <View style={styles.divider} />
 
         {isEditing ? (
-          <TextInput
-            style={styles.input}
-            value={github}
-            onChangeText={setGithub}
-          />
+          <TextInput style={styles.input} value={github} onChangeText={setGithub} />
         ) : (
           <Text style={styles.displayText}>{github}</Text>
         )}
         <View style={styles.divider} />
 
         {isEditing ? (
-          <TextInput
-            style={styles.input}
-            value={linkedin}
-            onChangeText={setLinkedin}
-          />
+          <TextInput style={styles.input} value={linkedin} onChangeText={setLinkedin} />
         ) : (
           <Text style={styles.displayText}>{linkedin}</Text>
         )}
         <View style={styles.divider} />
-
 
         {isEditing ? (
           <TextInput
@@ -151,13 +125,40 @@ return (
             {isEditing ? "Save" : "Edit"}
           </Text>
         </TouchableOpacity>
-
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 15,
+    borderBottomWidth: 1,
+    borderBottomColor: '#eee',
+    backgroundColor: '#fff',
+  },
+  menuIcon: {
+    fontSize: 32,
+    fontWeight: 'bold',
+  },
+  mainContainer: {
+    flex: 1,
+    backgroundColor: '#f8f8f8',
+  },
+  displayText: { // Added for the profile text consistency
+    fontSize: 16,
+    color: '#333',
+    paddingVertical: 5,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: '#eee',
+    marginVertical: 10,
+  },
   container: {
     flexGrow: 1,
     padding: 20,
