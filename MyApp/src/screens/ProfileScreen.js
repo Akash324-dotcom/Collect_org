@@ -75,15 +75,6 @@ return (
     <SafeAreaView style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={styles.container}>
 
-        <TouchableOpacity
-          style={styles.topEditButton}
-          onPress={() => setIsEditing(!isEditing)}
-        >
-          <Text style={styles.topEditText}>
-            {isEditing ? "Save" : "Edit"}
-          </Text>
-        </TouchableOpacity>
-
         {/* Profile Picture Section */}
         <View style={styles.imageContainer}>
           <View style={styles.imageWrapper}>
@@ -152,6 +143,15 @@ return (
         )}
         <View style={styles.divider} />
 
+        <TouchableOpacity
+          style={styles.bottomEditButton}
+          onPress={() => setIsEditing(!isEditing)}
+        >
+          <Text style={styles.bottomEditText}>
+            {isEditing ? "Save" : "Edit"}
+          </Text>
+        </TouchableOpacity>
+
       </ScrollView>
     </SafeAreaView>
   );
@@ -201,5 +201,19 @@ const styles = StyleSheet.create({
   divider: {
     height: 2,
     marginVertical: 15,
+  },
+  bottomEditButton: {
+  marginTop: 30,
+  marginBottom: 40,
+  alignSelf: "center",
+  backgroundColor: "#000",
+  paddingVertical: 12,
+  paddingHorizontal: 40,
+  borderRadius: 25,
+  },
+  bottomEditText: {
+    color: "#fff",
+    fontSize: 16,
+    fontWeight: "600",
   },
 });
