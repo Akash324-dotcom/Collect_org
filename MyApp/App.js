@@ -23,6 +23,8 @@ import { createDrawerNavigator } from '@react-navigation/drawer';
 import { NavigationContainer } from '@react-navigation/native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import ProfileScreen from "./src/screens/ProfileScreen"
+
 const { height, width } = Dimensions.get('window'); // Needed for the 80% modal height
 const drawer = createDrawerNavigator();
 
@@ -360,25 +362,25 @@ function Project_Showcase({navigation}) {
  );
 }
 
-// Placeholder screens for drawer navigation=======================================================
+// // Placeholder screens for drawer navigation=======================================================
  
-function ProfileScreen({ navigation }) {
- return (
-  <SafeAreaView style={styles.mainContainer}>
-   <View style={styles.header}>
-    <TouchableOpacity onPress={() => navigation.openDrawer()}>
-     <Text style={styles.menuIcon}>≡</Text>
-    </TouchableOpacity>
-    <Text style={styles.headerTitle}>My Profile</Text>
-    <View style={{ width: 32 }} /> {/* Empty view to balance the header layout */}
-   </View>
-   <View style={styles.centeredContent}>
-    <Ionicons name="person-circle-outline" size={100} color="#6366f1" />
-    <Text>Profile Screen</Text>
-   </View>
-  </SafeAreaView>
- );
-}
+// function ProfileScreen({ navigation }) {
+//  return (
+//   <SafeAreaView style={styles.mainContainer}>
+//    <View style={styles.header}>
+//     <TouchableOpacity onPress={() => navigation.openDrawer()}>
+//      <Text style={styles.menuIcon}>≡</Text>
+//     </TouchableOpacity>
+//     <Text style={styles.headerTitle}>My Profile</Text>
+//     <View style={{ width: 32 }} /> {/* Empty view to balance the header layout */}
+//    </View>
+//    <View style={styles.centeredContent}>
+//     <Ionicons name="person-circle-outline" size={100} color="#6366f1" />
+//     <Text>Profile Screen</Text>
+//    </View>
+//   </SafeAreaView>
+//  );
+// }
 
 function AboutUs({ navigation }) {
  return (
