@@ -8,7 +8,8 @@ import {
   SafeAreaView, 
   ActivityIndicator, 
   TouchableOpacity,
-  Dimensions
+  Dimensions,
+  Linking
 } from 'react-native';
 
 const { width } = Dimensions.get('window');
@@ -39,6 +40,9 @@ const EventsScreen = () => {
       });
   }, []);
 
+  const handleJoinPress = () => {
+    Linking.openURL('https://luma.com/CollectHalifax');
+  };
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -111,7 +115,7 @@ const EventsScreen = () => {
         </View>
 
         
-        <TouchableOpacity style={styles.primaryButton}>
+        <TouchableOpacity style={styles.primaryButton} onPress={handleJoinPress}>
           <Text style={styles.buttonText}>Join The Movement</Text>
         </TouchableOpacity>
 
@@ -172,7 +176,7 @@ const styles = StyleSheet.create({
   },
  
   weatherBox: {
-    backgroundColor: '#111',
+    backgroundColor: '#9D8D89',
     borderRadius: 16,
     padding: 20,
     borderWidth: 1,
