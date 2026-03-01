@@ -6,6 +6,8 @@ import {
  Text,
  View,
  FlatList,
+ Share,
+ Alert,
  Image,
  TouchableOpacity,
  Modal,
@@ -24,6 +26,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import ProfileScreen from "./src/screens/ProfileScreen"
+import EventsScreen from "./src/screens/EventsScreen"
 
 const { height, width } = Dimensions.get('window'); // Needed for the 80% modal height
 const drawer = createDrawerNavigator();
@@ -399,22 +402,22 @@ function AboutUs({ navigation }) {
  );
 }
 
-function Events({ navigation }) {
- return (
-  <SafeAreaView style={styles.mainContainer}>
-   <View style={styles.header}>
-    <TouchableOpacity onPress={() => navigation.openDrawer()}>
-     <Text style={styles.menuIcon}>≡</Text>
-    </TouchableOpacity>
-    <Text style={styles.headerTitle}>Events</Text>
-    <View style={{ width: 32 }} />
-   </View>
-   <View style={styles.centeredContent}>
-    <Text>Events Screen</Text>
-   </View>
-  </SafeAreaView>
- );
-}
+// function Events({ navigation }) {
+//  return (
+//   <SafeAreaView style={styles.mainContainer}>
+//    <View style={styles.header}>
+//     <TouchableOpacity onPress={() => navigation.openDrawer()}>
+//      <Text style={styles.menuIcon}>≡</Text>
+//     </TouchableOpacity>
+//     <Text style={styles.headerTitle}>Events</Text>
+//     <View style={{ width: 32 }} />
+//    </View>
+//    <View style={styles.centeredContent}>
+//     <Text>Events Screen</Text>
+//    </View>
+//   </SafeAreaView>
+//  );
+// }
 
 export default function App() {
   return (
@@ -434,7 +437,7 @@ export default function App() {
           <drawer.Screen name="Project Showcase" component={Project_Showcase} />
           <drawer.Screen name="My Profile" component={ProfileScreen} />
           <drawer.Screen name="About Us" component={AboutUs} />
-          <drawer.Screen name="Events" component={Events} />
+          <drawer.Screen name="Events" component={EventsScreen} />
         </drawer.Navigator>
       </NavigationContainer>
     </GestureHandlerRootView>
