@@ -14,6 +14,10 @@ import {
  Dimensions,
  ScrollView,
  TextInput,
+ KeyboardAvoidingView,
+ Platform,
+ TouchableWithoutFeedback,
+ Keyboard,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
@@ -62,6 +66,10 @@ function Project_Showcase({navigation, route}) {
  const [menuVisible, setMenuVisible] = useState(false);
  const [activePostId, setActivePostId] = useState(null);
  const [likedPosts, setLikedPosts] = useState({});
+ const [commentsByPost, setCommentsByPost] = useState({});
+ const [isCommentsVisible, setIsCommentsVisible] = useState(false);
+ const [commentText, setCommentText] = useState('');
+ const [activeCommentPost, setActiveCommentPost] = useState(null); 
 
   // Function to handle deletion
   const deletePost = (id) => {
@@ -105,6 +113,45 @@ React.useEffect(() => {
     Alert.alert("Post not found");
   }
 }, [route?.params?.id, posts]);
+
+// Function to open comments modal
+const openComments = (post) => {
+  setActiveCommentPost(post);
+  setIsCommentsVisible(true);
+};
+
+// Functions to close comments modal
+const closeComments = () => {
+  setIsCommentsVisible(false);
+  setActiveCommentPost(null);
+  setCommentText('');
+};
+
+// Function to add comment on post
+const addComment = () => {
+  if (!activeCommentPost) return;
+
+  const text = commentText.trim();
+  if (!text) return;
+
+  const newComment = {
+    id: Date.now().toString(),
+    user: 'Current User',
+    text,
+    time: new Date().toLocaleString(),
+  };
+
+  setCommentsByPost(prev => {
+    const existing = prev[activeCommentPost.id] ?? [];
+    return {
+      ...prev,
+      [activeCommentPost.id]: [newComment, ...existing], // newest first
+    };
+  });
+
+  setCommentText('');
+};
+
 
  // Function to pick video from library=======================================================
  const pickVideoFromLibrary = async () => {
@@ -209,7 +256,9 @@ React.useEffect(() => {
       <Ionicons name="share-social-outline" size={24} color="black" style={{ marginLeft: 15 }}/>
     </TouchableOpacity>
 
-    <Ionicons name="chatbubble-outline" size={24} color="black" style={{ marginLeft: 15 }} />
+   <TouchableOpacity onPress={() => openComments(item)}>
+      <Ionicons name="chatbubble-outline" size={24} color="black" style={{ marginLeft: 15 }}/>
+   </TouchableOpacity>
 
    </View>
   </TouchableOpacity>
@@ -407,6 +456,72 @@ React.useEffect(() => {
           </View>
         </TouchableOpacity>
       </Modal>
+
+{/* Comments Modal ======================================================= */}
+      <Modal
+        visible={isCommentsVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={closeComments}
+      >
+      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+        <View style={styles.modalOverlay}>
+          <KeyboardAvoidingView
+            style={{ width: '100%' }}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            keyboardVerticalOffset={0}
+          >
+            <View style={styles.modalContent}>
+              {/* Header */}
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={{ fontSize: 20, fontWeight: 'bold' }}>Comments</Text>
+                <TouchableOpacity onPress={closeComments}>
+                  <Ionicons name="close-circle" size={30} color="gray" />
+                </TouchableOpacity>
+            </View>
+
+            {/* Comment List */}
+            <FlatList
+              data={commentsByPost[activeCommentPost?.id] ?? []}
+              keyExtractor={(item) => item.id}
+              keyboardShouldPersistTaps="handled"
+              ListEmptyComponent={
+                <Text style={{ marginTop: 20, color: '#666' }}>
+                  No comments yet.
+                </Text>
+              }
+              renderItem={({ item }) => (
+                <View style={{ paddingVertical: 12 }}>
+                  <Text style={{ fontWeight: 'bold' }}>{item.user}</Text>
+                  <Text style={{ color: '#333', marginTop: 4 }}>{item.text}</Text>
+                  <Text style={{ fontSize: 12, color: '#999', marginTop: 2 }}>{item.time}</Text>
+                </View>
+              )}
+            />
+
+            {/* Add Comment */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10 }}>
+              <TextInput
+               style={[styles.input, { flex: 1, marginRight: 10 }]}
+               placeholder="Write a comment..."
+               value={commentText}
+               onChangeText={setCommentText}
+               multiline
+              />
+              <TouchableOpacity
+                style={[styles.submitBtn, { marginTop: 0, paddingHorizontal: 15 }]}
+                onPress={addComment}
+                >
+                <Text style={styles.submitText}>Post</Text>
+              </TouchableOpacity>
+            </View>
+
+        </View>
+      </KeyboardAvoidingView>
+    </View>
+  </TouchableWithoutFeedback>
+</Modal>
+
    <StatusBar style="auto" />
   </SafeAreaView>
  );
