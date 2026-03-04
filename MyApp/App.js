@@ -20,6 +20,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import { Video, ResizeMode } from 'expo-av';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import * as Linking from 'expo-linking';
 
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import { NavigationContainer } from '@react-navigation/native';
@@ -51,21 +52,59 @@ const POSTS = [
 ];
 
 
-function Project_Showcase({navigation}) {
+function Project_Showcase({navigation, route}) {
  const [posts, setPosts] = useState(POSTS);
  const [description, setDescription] = useState('');
  const [techStack, setTechStack] = useState('');
  const [selectedProject, setSelectedProject] = useState(null);
  const [isPostModalVisible, setIsPostModalVisible] = useState(false);
  const [selectedVideo, setSelectedVideo] = useState(null);
-  const [menuVisible, setMenuVisible] = useState(false);
-  const [activePostId, setActivePostId] = useState(null);
+ const [menuVisible, setMenuVisible] = useState(false);
+ const [activePostId, setActivePostId] = useState(null);
+ const [likedPosts, setLikedPosts] = useState({});
 
   // Function to handle deletion
   const deletePost = (id) => {
     setPosts(posts.filter(post => post.id !== id));
     setMenuVisible(false);
   };
+
+  // Function to toggle like button
+  const toggleLike = (id) => {
+  setLikedPosts(prev => ({
+    ...prev,
+    [id]: !prev[id],
+  }));
+};
+
+// Function to share post
+const sharePost = async (post) => {
+  try {
+    const deepLink = Linking.createURL(`post/${post.id}`);
+
+    await Share.share({
+      message:
+        `Check out this project on Collect.\n\n` +
+        `${post.description}\n\n` +
+        `Open in app:\n${deepLink}`
+    });
+  } catch (error) {
+    Alert.alert("Error", "Could not share this post.");
+  }
+};
+
+// Open correct post from shared link
+React.useEffect(() => {
+  const id = route?.params?.id;
+  if (!id) return;
+
+  const postToOpen = posts.find(p => p.id === id);
+  if (postToOpen) {
+    setSelectedProject(postToOpen);
+  } else {
+    Alert.alert("Post not found");
+  }
+}, [route?.params?.id, posts]);
 
  // Function to pick video from library=======================================================
  const pickVideoFromLibrary = async () => {
@@ -161,9 +200,17 @@ function Project_Showcase({navigation}) {
    />
  
    <View style={styles.cardFooter}>
-    <Ionicons name="heart-outline" size={24} color="black" />
-    <Ionicons name="share-social-outline" size={24} color="black" style={{ marginLeft: 15 }} />
+    
+    <TouchableOpacity onPress={() => toggleLike(item.id)}>
+      <Ionicons name={likedPosts[item.id] ? "heart" : "heart-outline"} size={24} color={likedPosts[item.id] ? "red" : "black"}/>
+    </TouchableOpacity>
+
+    <TouchableOpacity onPress={() => sharePost(item)}>
+      <Ionicons name="share-social-outline" size={24} color="black" style={{ marginLeft: 15 }}/>
+    </TouchableOpacity>
+
     <Ionicons name="chatbubble-outline" size={24} color="black" style={{ marginLeft: 15 }} />
+
    </View>
   </TouchableOpacity>
  );
@@ -230,9 +277,9 @@ function Project_Showcase({navigation}) {
    <Modal visible={!!selectedProject} animationType="slide" transparent={true}>
     <View style={styles.modalOverlay}>
      <View style={styles.modalContent}>
-      <TouchableOpacity onPress={() => setSelectedProject(null)} style={styles.closeBtn}>
+     <TouchableOpacity onPress={() => { setSelectedProject(null); navigation.setParams({ id: undefined });}} style={styles.closeBtn}>
        <Ionicons name="close-circle" size={35} color="gray" />
-      </TouchableOpacity>
+     </TouchableOpacity>
      
       <ScrollView showsVerticalScrollIndicator={false}>
        <Video
@@ -420,9 +467,20 @@ function AboutUs({ navigation }) {
 // }
 
 export default function App() {
+
+  //linking for share function
+  const linking = {
+  prefixes: [Linking.createURL('/')],
+  config: {
+    screens: {
+      "Project Showcase": "post/:id",
+    },
+  },
+};
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <NavigationContainer>
+      <NavigationContainer linking={linking}>
         <drawer.Navigator 
           initialRouteName="Project Showcase"
           screenOptions={{
