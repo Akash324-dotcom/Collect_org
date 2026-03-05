@@ -32,6 +32,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import ProfileScreen from "./src/screens/ProfileScreen"
 import EventsScreen from "./src/screens/EventsScreen"
+import Dashboard from "./src/screens/Dashboard"
 
 const { height, width } = Dimensions.get('window'); // Needed for the 80% modal height
 const drawer = createDrawerNavigator();
@@ -564,6 +565,8 @@ function AboutUs({ navigation }) {
  );
 }
 
+
+
 // function Events({ navigation }) {
 //  return (
 //   <SafeAreaView style={styles.mainContainer}>
@@ -611,6 +614,7 @@ export default function App() {
           <drawer.Screen name="My Profile" component={ProfileScreen} />
           <drawer.Screen name="About Us" component={AboutUs} />
           <drawer.Screen name="Events" component={EventsScreen} />
+          <drawer.Screen name="Dashboard" component={Dashboard} />
         </drawer.Navigator>
       </NavigationContainer>
     </GestureHandlerRootView>
