@@ -19,14 +19,18 @@ import { Video, ResizeMode } from 'expo-av';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import { NavigationContainer } from '@react-navigation/native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import ProfileScreen from "./src/screens/ProfileScreen"
+import SignupScreen from "./src/screens/SignupScreen";
+import LoginScreen from "./src/screens/LoginScreen";
 
 const { height, width } = Dimensions.get('window'); // Needed for the 80% modal height
-const drawer = createDrawerNavigator();
+const Drawer = createDrawerNavigator();
+const Stack = createNativeStackNavigator();
 
 const POSTS = [
  {
@@ -420,22 +424,30 @@ export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <NavigationContainer>
-        <drawer.Navigator 
-          initialRouteName="Project Showcase"
-          screenOptions={{
-            headerShown: false,
-            drawerStyle: {
-              backgroundColor: '#fff',
-              width: 240,
-            },
-            sceneContainerStyle: { flex: 1 },
-          }}
-        >
-          <drawer.Screen name="Project Showcase" component={Project_Showcase} />
-          <drawer.Screen name="My Profile" component={ProfileScreen} />
-          <drawer.Screen name="About Us" component={AboutUs} />
-          <drawer.Screen name="Events" component={Events} />
-        </drawer.Navigator>
+        <Stack.Navigator initialRouteName="Signup" screenOptions={{ headerShown: false }}>
+          {/* Auth screens first */}
+          <Stack.Screen name="Signup" component={SignupScreen} />
+          <Stack.Screen name="Login" component={LoginScreen} />
+
+          {/* Main app (drawer) */}
+          <Stack.Screen name="Main">
+            {() => (
+              <Drawer.Navigator
+                initialRouteName="Project Showcase"
+                screenOptions={{
+                  headerShown: false,
+                  drawerStyle: { backgroundColor: "#fff", width: 240 },
+                  sceneContainerStyle: { flex: 1 },
+                }}
+              >
+                <Drawer.Screen name="Project Showcase" component={Project_Showcase} />
+                <Drawer.Screen name="My Profile" component={ProfileScreen} />
+                <Drawer.Screen name="About Us" component={AboutUs} />
+                <Drawer.Screen name="Events" component={Events} />
+              </Drawer.Navigator>
+            )}
+          </Stack.Screen>
+        </Stack.Navigator>
       </NavigationContainer>
     </GestureHandlerRootView>
   );
