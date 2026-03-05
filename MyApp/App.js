@@ -1,23 +1,30 @@
 import 'react-native-gesture-handler';
-import React, { useState } from 'react';
+import React, { useState, createContext, useContext } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import {
- StyleSheet,
+StyleSheet,
  Text,
  View,
  FlatList,
+ Share,
+ Alert,
  Image,
  TouchableOpacity,
  Modal,
  Dimensions,
  ScrollView,
  TextInput,
+ KeyboardAvoidingView,
+ Platform,
+ TouchableWithoutFeedback,
+ Keyboard,
 } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {  SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { Video, ResizeMode } from 'expo-av';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import * as Linking from 'expo-linking';
 
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createDrawerNavigator } from '@react-navigation/drawer';
@@ -28,401 +35,486 @@ import ProfileScreen from "./src/screens/ProfileScreen"
 import SignupScreen from "./src/screens/SignupScreen";
 import LoginScreen from "./src/screens/LoginScreen";
 
-const { height, width } = Dimensions.get('window'); // Needed for the 80% modal height
-const Drawer = createDrawerNavigator();
-const Stack = createNativeStackNavigator();
 
-const POSTS = [
+const Stack = createNativeStackNavigator();
+import EventsScreen from "./src/screens/EventsScreen"
+import Dashboard from "./src/screens/Dashboard"
+
+const { height, width } = Dimensions.get('window');
+const drawer = createDrawerNavigator();
+
+// --- 1. THEME CONTEXT ---
+const ThemeContext = createContext();
+
+const ThemeProvider = ({ children }) => {
+  const [isDarkMode, setIsDarkMode] = useState(false);
+  const toggleTheme = () => setIsDarkMode(!isDarkMode);
+
+  const theme = {
+    isDarkMode,
+    toggleTheme,
+    colors: {
+      background: isDarkMode ? '#0A0A0A' : '#F2F2F7',
+      card: isDarkMode ? '#1C1C1E' : '#FFFFFF',
+      text: isDarkMode ? '#FFFFFF' : '#000000',
+      subtext: isDarkMode ? '#8E8E93' : '#636366',
+      border: isDarkMode ? '#38383A' : '#E5E5EA',
+      primary: '#6366f1',
+      accent: '#818cf8',
+      inputBg: isDarkMode ? '#2C2C2E' : '#E9E9EB',
+    }
+  };
+
+  return (
+    <ThemeContext.Provider value={theme}>
+      {children}
+    </ThemeContext.Provider>
+  );
+};
+
+export const useTheme = () => useContext(ThemeContext);
+
+const INITIAL_POSTS = [
  {
   id: '1',
   user: 'Akash Maity',
   videoUri: 'https://d23dyxeqlo5psv.cloudfront.net/big_buck_bunny.mp4',
-  description: 'AI-powered student assistant built with React Native and n8n.',
+  description: 'Building a bridge between AI and students. This assistant handles scheduling, notes, and n8n workflows seamlessly.',
   languages: ['TypeScript', 'Python', 'Node.js'],
   location: 'Dalhousie University',
  },
- {
-  id: '2',
-  user: 'collect_halifax',
-  location: 'Halifax, NS',
-  videoUri: 'https://d23dyxeqlo5psv.cloudfront.net/big_buck_bunny.mp4',
-  description: 'New community event this weekend. Join us!',
-  languages: ['React Native', 'Firebase'],
- },
 ];
 
-
-function Project_Showcase({navigation}) {
- const [posts, setPosts] = useState(POSTS);
- const [description, setDescription] = useState('');
- const [techStack, setTechStack] = useState('');
+// --- 2. PROJECT SHOWCASE SCREEN ---
+function Project_Showcase({ navigation, route }) {
+ const { colors, isDarkMode, toggleTheme } = useTheme();
+ 
+ const [posts, setPosts] = useState(INITIAL_POSTS);
  const [selectedProject, setSelectedProject] = useState(null);
  const [isPostModalVisible, setIsPostModalVisible] = useState(false);
+ const [menuVisible, setMenuVisible] = useState(false);
+ const [activePostId, setActivePostId] = useState(null);
+
+ const [description, setDescription] = useState('');
+ const [techStack, setTechStack] = useState('');
  const [selectedVideo, setSelectedVideo] = useState(null);
-  const [menuVisible, setMenuVisible] = useState(false);
-  const [activePostId, setActivePostId] = useState(null);
 
-  // Function to handle deletion
-  const deletePost = (id) => {
-    setPosts(posts.filter(post => post.id !== id));
-    setMenuVisible(false);
-  };
+ const [likedPosts, setLikedPosts] = useState({});
+ const [commentsByPost, setCommentsByPost] = useState({});
+ const [isCommentsVisible, setIsCommentsVisible] = useState(false);
+ const [commentText, setCommentText] = useState('');
+ const [activeCommentPost, setActiveCommentPost] = useState(null);
 
- // Function to pick video from library=======================================================
+
  const pickVideoFromLibrary = async () => {
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!permission.granted) {
-   alert("Permission required to access camera roll.");
-   return;
-  }
-
+  if (!permission.granted) return Alert.alert("Permission required");
   const result = await ImagePicker.launchImageLibraryAsync({
    mediaTypes: ImagePicker.MediaTypeOptions.Videos,
    allowsEditing: true,
    quality: 1,
   });
-
-  if (!result.canceled) {
-   setSelectedVideo(result.assets[0].uri);
-  }
+  if (!result.canceled) setSelectedVideo(result.assets[0].uri);
  };
 
-// Function to pick images from library=======================================================
- const pickImagesFromLibrary = async () => {
-  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!permission.granted) {
-   alert("Permission required to access camera roll.");
-   return;
-  }
-
-  const result = await ImagePicker.launchImageLibraryAsync({
-   mediaTypes: ImagePicker.MediaTypeOptions.Photos,
-   allowsEditing: true,
-   quality: 1,
-  });
-
-  if (!result.canceled) {
-   setSelectedVideo(result.assets[0].uri);
-  }
- };
-
- // Function to record video using camera=======================================================
  const recordVideo = async () => {
   const permission = await ImagePicker.requestCameraPermissionsAsync();
-  if (!permission.granted) {
-   alert("Permission required to access camera.");
-   return;
-  }
-
+  if (!permission.granted) return Alert.alert("Permission required");
   const result = await ImagePicker.launchCameraAsync({
    mediaTypes: ImagePicker.MediaTypeOptions.Videos,
    allowsEditing: true,
    quality: 1,
   });
-
-  if (!result.canceled) {
-   setSelectedVideo(result.assets[0].uri);
-  }
+  if (!result.canceled) setSelectedVideo(result.assets[0].uri);
  };
 
+ const handleAddNewPost = () => {
+  if (!selectedVideo || !description) {
+   Alert.alert("Missing Info", "Please provide a video and description.");
+   return;
+  }
+  const newProject = {
+   id: Date.now().toString(),
+   user: 'Current User',
+   location: 'Halifax, NS',
+   videoUri: selectedVideo,
+   description: description,
+   languages: techStack.split(',').map(s => s.trim()),
+  };
+  setPosts([newProject, ...posts]);
+  setSelectedVideo(null);
+  setDescription('');
+  setTechStack('');
+  setIsPostModalVisible(false);
+ };
 
- // Render function for each post card=======================================================
- const renderItem = ({ item }) => (
-  <TouchableOpacity
-   style={styles.card}
-   onPress={() => setSelectedProject(item)}
-   activeOpacity={0.9}
-  >
+ const deletePost = (id) => {
+    setPosts(posts.filter(post => post.id !== id));
+    setMenuVisible(false);
+ };
 
-    <TouchableOpacity 
-      style={styles.menuDots} 
-      onPress={() => {
-        setActivePostId(item.id);
-        setMenuVisible(true);
-      }}
-    >
-      <Ionicons name="ellipsis-vertical" size={20} color="#666" />
-    </TouchableOpacity>
+ // Function to toggle like button
+  const toggleLike = (id) => {
+    setLikedPosts(prev => ({
+      ...prev,
+      [id]: !prev[id],
+    }));
+  };
 
-   <View style={styles.cardHeader}>
-    <View style={styles.avatar} />
-    <View>
-     <Text style={styles.username}>{item.user}</Text>
-     <Text style={styles.location}>{item.location}</Text>
-    </View>
-   </View>
-   
-   <Video
-    source={{ uri: item.videoUri }}
-    style={styles.videoThumbnail}
-    resizeMode={ResizeMode.COVER}
-    isLooping
-    shouldPlay={!selectedProject}
-    isMuted
-   />
- 
-   <View style={styles.cardFooter}>
-    <Ionicons name="heart-outline" size={24} color="black" />
-    <Ionicons name="share-social-outline" size={24} color="black" style={{ marginLeft: 15 }} />
-    <Ionicons name="chatbubble-outline" size={24} color="black" style={{ marginLeft: 15 }} />
-   </View>
-  </TouchableOpacity>
- );
+  // Function to share post
+  const sharePost = async (post) => {
+    try {
+      const deepLink = Linking.createURL(`post/${post.id}`);
 
-  const newPost = () => {
-   if (!selectedVideo || !description) {
-    alert("Please provide at least a video and a description.");
-    return;
-   }
-
-   const newProjectObject = {
-    id: Date.now().toString(),
-    user: 'Current User',
-    location: 'Halifax, NS',
-    videoUri: selectedVideo,
-    description: description,
-    languages: techStack.split(',').map(s => s.trim()),
-   };
-
-   // Update the list (putting the newest at the top)
-   setPosts([newProjectObject, ...posts]);
-
-   // Reset form and close modal
-   setSelectedVideo(null);
-   setDescription('');
-   setTechStack('');
-   setIsPostModalVisible(false);
+      await Share.share({
+        message:
+          `Check out this project on Collect.\n\n` +
+          `${post.description}\n\n` +
+          `Open in app:\n${deepLink}`
+      });
+    } catch (error) {
+      Alert.alert("Error", "Could not share this post.");
+    }
   };
 
 
- return (
-  <SafeAreaView style={styles.mainContainer}>
-  <View style={styles.header}>
-  <TouchableOpacity onPress={() => navigation.openDrawer()}>
-     <Text style={styles.menuIcon}>≡</Text>
-    </TouchableOpacity>
-    <Svg width="120" height="40" viewBox="0 0 550 130">
-     <Path fill="black" d="M8.4,71.43c0-24.46,19.43-43.37,44.15-43.37,15.66,0,29.05,7.21,36.68,19.58.87,1.42.42,3.28-.99,4.15l-5.11,3.14c-1.66,1.02-3.86.33-4.59-1.47-3.66-9.04-12.37-16.12-27.04-16.12-16.91,0-29.31,13.17-29.31,34.1s10.38,34.23,30.44,34.23c14.72,0,22.51-7.61,25.6-15.63.72-1.87,2.93-2.65,4.64-1.6l5.02,3.08c1.42.87,1.87,2.73,1,4.14-7.29,11.76-21.13,19.15-36.25,19.15-25.33,0-44.24-19.08-44.24-43.37Z" />
-     <Path fill="black" d="M87.23,71.58c0-24.37,18.91-43.37,44.24-43.37s44.24,19,44.24,43.37-18.91,43.37-44.24,43.37-44.24-19-44.24-43.37ZM131.47,102.8c17.68,0,25.45-16.78,25.45-31.22s-6.16-31.22-25.45-31.22c-18.22,0-25.45,16.78-25.45,31.22s7.43,31.22,25.45,31.22Z" />
-     <Path fill="black" d="M368.92,28.22c16.4,0,29.79,6.62,37.36,18.81.94,1.52.49,3.52-1,4.51l-16.2,10.8c-1.92,1.28-4.51.37-5.26-1.81-1.94-5.73-6.05-10.42-14.31-10.42-11.63,0-14.66,12.38-14.66,21.4,0,9.8,2.6,21.57,15.01,21.57,8.31,0,11.88-5.49,13.54-10.71.72-2.26,3.4-3.19,5.34-1.83l16.36,11.46c1.84,1.29,2.31,3.85,1.01,5.68-7.5,10.58-20.72,17.19-37.12,17.19-26.71,0-45.62-18.74-45.62-43.37s18.65-43.28,45.54-43.28Z" />
-     <Path fill="black" d="M409.58,29.87V13.77c0-1.45,1.17-2.62,2.62-2.62h26.08c1.45,0,2.62,1.17,2.62,2.62v17.85c0,2.72,2.21,4.93,4.93,4.93h17.31c1.32,0,2.4,1.07,2.4,2.4v21.4c0,1.32-1.07,2.4-2.4,2.4h-21.02v12.84c0,8.33,4.16,11.02,10.58,11.02,3.7,0,7.45-.59,10.82-1.57,1.89-.55,3.81.79,3.94,2.76l1.33,19.82c.09,1.31-.67,2.53-1.87,3.05-5.06,2.19-13.64,4.22-22.1,4.22-19.86,0-35.13-8.85-35.13-33.74v-25.07l-.09-26.19Z" />
-     <Path fill="#6366f1" d="M481.92,93.62c6.07,0,10.67,4.77,10.67,10.67s-4.6,10.58-10.67,10.58-10.58-4.68-10.58-10.58,4.51-10.67,10.58-10.67Z" />
-     <Path fill="black" d="M278.22,28.13c20.47,0,41.63,12.84,41.63,40.68,0,1.97-.11,4.06-.33,6.2-.2,2-1.9,3.51-3.91,3.51h-52.74c0,8.51,5.71,19.23,18.39,19.23,8.98,0,14.63-7.27,17.4-13.19.69-1.48,2.6-1.9,3.83-.82l14.77,12.99c-6.33,10.06-19.43,18.13-36.34,18.13-26.46,0-44.76-18.04-44.76-43.37s17-43.37,42.07-43.37ZM266.16,61.29h25.12c1.88,0,3.32-1.69,2.99-3.55-1.02-5.74-4.67-14.06-15.27-14.06-11.47,0-14.93,8.4-15.84,14.11-.29,1.84,1.14,3.5,3,3.5Z" />
-     <Rect fill="black" x="179.88" y="13.52" width="22.2" height="99.61" rx="3.55" />
-     <Rect fill="black" x="210.03" y="13.52" width="22.2" height="99.61" rx="3.55" />
-    </Svg>
-   </View>
-  
-   <FlatList
-    data={posts} 
-    renderItem={renderItem}
-    keyExtractor={item => item.id}
-    contentContainerStyle={{ paddingBottom: 100 }}
-   />
+  // Open correct post from shared link
+  React.useEffect(() => {
+    const id = route?.params?.id;
+    if (!id) return;
 
-   <TouchableOpacity
-    style={styles.fab}
-    onPress={() => setIsPostModalVisible(true)}
-   >
-    <Ionicons name="add" size={35} color="white" />
-   </TouchableOpacity>
+    const postToOpen = posts.find(p => p.id === id);
+    if (postToOpen) {
+      setSelectedProject(postToOpen);
+    } else {
+      Alert.alert("Post not found");
+    }
+  }, [route?.params?.id, posts]);
 
- {/* Modal for project details=======================================================  */}
-   <Modal visible={!!selectedProject} animationType="slide" transparent={true}>
-    <View style={styles.modalOverlay}>
-     <View style={styles.modalContent}>
-      <TouchableOpacity onPress={() => setSelectedProject(null)} style={styles.closeBtn}>
-       <Ionicons name="close-circle" size={35} color="gray" />
-      </TouchableOpacity>
-     
-      <ScrollView showsVerticalScrollIndicator={false}>
-       <Video
-        source={{ uri: selectedProject?.videoUri }}
-        style={styles.detailVideo}
-        useNativeControls
-        resizeMode={ResizeMode.CONTAIN}
-        shouldPlay
-       />
-       <View style={styles.detailTextContainer}>
-        <Text style={styles.detailTitle}>{selectedProject?.user}</Text>
-        <Text style={styles.detailDesc}>{selectedProject?.description}</Text>
-        <Text style={styles.langHeader}>Tech Stack:</Text>
-        <Text style={styles.languages}>{selectedProject?.languages?.join(' • ')}</Text>
-       </View>
-      </ScrollView>
-     </View>
-    </View>
-   </Modal>
+  // Function to open comments modal
+  const openComments = (post) => {
+    setActiveCommentPost(post);
+    setIsCommentsVisible(true);
+  };
 
-{/* // Modal for creating new post======================================================= */}
-   <Modal
-    visible={isPostModalVisible}
-    animationType="fade"
-    transparent={true}
-    onRequestClose={() => setIsPostModalVisible(false)}
-   >
-    <View style={styles.centeredOverlay}>
-     <View style={styles.postFormContainer}>
-      <View style={styles.postHeader}>
-       <Text style={styles.modalTitle}>New Project</Text>
-       <TouchableOpacity onPress={() => setIsPostModalVisible(false)}>
-        <Ionicons name="close-circle" size={30} color="#ff4d4d" />
-       </TouchableOpacity>
-      </View>
+  // Functions to close comments modal
+  const closeComments = () => {
+    setIsCommentsVisible(false);
+    setActiveCommentPost(null);
+    setCommentText('');
+  };
 
-      <ScrollView showsVerticalScrollIndicator={false}>
-      
-       <Text style={styles.inputLabel}>Demo Video (Mandatory)</Text>
-       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <TouchableOpacity
-         style={[styles.submitBtn, { flex: 1, marginRight: 5 }]} onPress={recordVideo}>
-         <Text style={styles.submitText}>Record</Text>
-        </TouchableOpacity>
+  // Function to add comment on post
+  const addComment = () => {
+    if (!activeCommentPost) return;
 
-        <TouchableOpacity
-         style={[styles.submitBtn, { flex: 1, marginLeft: 5 }]} onPress={pickVideoFromLibrary}>
-         <Text style={styles.submitText}>Upload</Text>
-        </TouchableOpacity>
-       </View>
+    const text = commentText.trim();
+    if (!text) return;
 
-       {selectedVideo && (
-        <View style={styles.videoPreviewContainer}>
-         <Video
-          source={{ uri: selectedVideo }}
-          style={styles.previewVideo}
-          useNativeControls
-          resizeMode={ResizeMode.CONTAIN}
-         />
+    const newComment = {
+      id: Date.now().toString(),
+      user: 'Current User',
+      text,
+      time: new Date().toLocaleString(),
+    };
 
-         <TouchableOpacity 
-          style={styles.deleteBadge} 
-          onPress={() => setSelectedVideo(null)}
-         >
-          <Ionicons name="close" size={20} color="white" />
-         </TouchableOpacity>
-        </View>
-       )}
+    setCommentsByPost(prev => {
+      const existing = prev[activeCommentPost.id] ?? [];
+      return {
+        ...prev,
+        [activeCommentPost.id]: [newComment, ...existing], // newest first
+      };
+    });
 
-       <Text style={styles.inputLabel}>Project Images (Optional)</Text>
-       <TouchableOpacity style={styles.imageUploadPlaceholder} onPress={pickImagesFromLibrary}>
-        <Ionicons name="camera-outline" size={30} color="#6366f1" />
-        <Text style={{color: '#6366f1'}}>Upload Photos</Text>
-       </TouchableOpacity>
+    setCommentText('');
+  };
 
-       <Text style={styles.inputLabel}>Description</Text>
-       <TextInput
-        style={[styles.input, { height: 80 }]}
-        placeholder="What did you build?"
-        multiline
-        value={description}
-        onChangeText={setDescription} // Bind state
-       />
 
-       <Text style={styles.inputLabel}>Tech Stack (Comma separated)</Text>
-       <TextInput 
-        style={styles.input} 
-        placeholder="React Native, Firebase, etc." 
-        value={techStack}
-        onChangeText={setTechStack} // Bind state
-       />
 
-       <TouchableOpacity style={styles.submitBtn} onPress={() => {newPost()}}>
-        <Text style={styles.submitText}>Post Project</Text>
-       </TouchableOpacity>
-      </ScrollView>
-     </View>
-    </View>
-   </Modal>
-
-      <Modal
-        visible={menuVisible}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={() => setMenuVisible(false)}
-      >
+ const renderItem = ({ item }) => (
+  <View style={[styles.cardWrapper]}>
+    <TouchableOpacity
+    style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
+    onPress={() => setSelectedProject(item)}
+    activeOpacity={0.95}
+    >
         <TouchableOpacity 
-          style={styles.menuOverlay} 
-          activeOpacity={1} 
-          onPress={() => setMenuVisible(false)}
+        style={styles.menuDots} 
+        onPress={() => {
+            setActivePostId(item.id);
+            setMenuVisible(true);
+        }}
         >
-          <View style={styles.menuContainer}>
-            <TouchableOpacity style={styles.menuOption} onPress={() => { /* Add Edit Logic */ }}>
-              <Ionicons name="create-outline" size={20} color="black" />
-              <Text style={styles.menuOptionText}>Edit Post</Text>
-            </TouchableOpacity>
-            
-            <TouchableOpacity 
-              style={[styles.menuOption, { borderBottomWidth: 0 }]} 
-              onPress={() => deletePost(activePostId)}
-            >
-              <Ionicons name="trash-outline" size={20} color="#ff4d4d" />
-              <Text style={[styles.menuOptionText, { color: '#ff4d4d' }]}>Delete Post</Text>
+        <Ionicons name="ellipsis-horizontal" size={22} color={colors.subtext} />
+        </TouchableOpacity>
+
+    <View style={styles.cardHeader}>
+        <View style={[styles.avatar, { backgroundColor: colors.primary }]} />
+        <View>
+        <Text style={[styles.username, { color: colors.text }]}>{item.user}</Text>
+        <Text style={[styles.location, { color: colors.subtext }]}>{item.location}</Text>
+        </View>
+    </View>
+    
+    <View style={styles.videoContainer}>
+        <Video
+            source={{ uri: item.videoUri }}
+            style={styles.videoThumbnail}
+            resizeMode={ResizeMode.CONTAIN}
+            isLooping
+            shouldPlay={!selectedProject && !isPostModalVisible}
+            isMuted
+        />
+        <View style={styles.playOverlay}>
+            <Ionicons name="play" size={40} color="rgba(255,255,255,0.7)" />
+        </View>
+    </View>
+
+    <View style={styles.cardFooter}>
+        <TouchableOpacity onPress={() => toggleLike(item.id)}>
+          <Ionicons name={likedPosts[item.id] ? "heart" : "heart-outline"} size={24} color={likedPosts[item.id] ? "red" : "black"}/>
+        </TouchableOpacity>
+
+        <TouchableOpacity onPress={() => sharePost(item)}>
+          <Ionicons name="share-social-outline" size={24} color="black" style={{ marginLeft: 15 }}/>
+        </TouchableOpacity>
+
+      <TouchableOpacity onPress={() => openComments(item)}>
+          <Ionicons name="chatbubble-outline" size={24} color="black" style={{ marginLeft: 15 }}/>
+      </TouchableOpacity>
+
+    </View>
+    
+    <View style={styles.descriptionPreview}>
+        <Text numberOfLines={2} style={[styles.previewText, { color: colors.text }]}>
+            <Text style={{ fontWeight: '700' }}>{item.user} </Text>
+            {item.description}
+        </Text>
+    </View>
+    </TouchableOpacity>
+  </View>
+ );
+
+ return (
+  <SafeAreaView style={[styles.mainContainer, { backgroundColor: colors.background }]}>
+    {/* Header */}
+    <View style={[styles.header, { borderBottomColor: colors.border }]}>
+      <TouchableOpacity onPress={() => navigation.openDrawer()} style={styles.headerBtn}>
+        <Ionicons name="menu-outline" size={30} color={colors.text} />
+      </TouchableOpacity>
+
+      <Svg width="120" height="40" viewBox="0 0 550 130">
+         <Path fill={colors.text} d="M8.4,71.43c0-24.46,19.43-43.37,44.15-43.37,15.66,0,29.05,7.21,36.68,19.58.87,1.42.42,3.28-.99,4.15l-5.11,3.14c-1.66,1.02-3.86.33-4.59-1.47-3.66-9.04-12.37-16.12-27.04-16.12-16.91,0-29.31,13.17-29.31,34.1s10.38,34.23,30.44,34.23c14.72,0,22.51-7.61,25.6-15.63.72-1.87,2.93-2.65,4.64-1.6l5.02,3.08c1.42.87,1.87,2.73,1,4.14-7.29,11.76-21.13,19.15-36.25,19.15-25.33,0-44.24-19.08-44.24-43.37Z" />
+         <Path fill={colors.text} d="M87.23,71.58c0-24.37,18.91-43.37,44.24-43.37s44.24,19,44.24,43.37-18.91,43.37-44.24,43.37-44.24-19-44.24-43.37ZM131.47,102.8c17.68,0,25.45-16.78,25.45-31.22s-6.16-31.22-25.45-31.22c-18.22,0-25.45,16.78-25.45,31.22s7.43,31.22,25.45,31.22Z" />
+         <Path fill={colors.text} d="M368.92,28.22c16.4,0,29.79,6.62,37.36,18.81.94,1.52.49,3.52-1,4.51l-16.2,10.8c-1.92,1.28-4.51.37-5.26-1.81-1.94-5.73-6.05-10.42-14.31-10.42-11.63,0-14.66,12.38-14.66,21.4,0,9.8,2.6,21.57,15.01,21.57,8.31,0,11.88-5.49,13.54-10.71.72-2.26,3.4-3.19,5.34-1.83l16.36,11.46c1.84,1.29,2.31,3.85,1.01,5.68-7.5,10.58-20.72,17.19-37.12,17.19-26.71,0-45.62-18.74-45.62-43.37s18.65-43.28,45.54-43.28Z" />
+         <Path fill={colors.text} d="M409.58,29.87V13.77c0-1.45,1.17-2.62,2.62-2.62h26.08c1.45,0,2.62,1.17,2.62,2.62v17.85c0,2.72,2.21,4.93,4.93,4.93h17.31c1.32,0,2.4,1.07,2.4,2.4v21.4c0,1.32-1.07,2.4-2.4,2.4h-21.02v12.84c0,8.33,4.16,11.02,10.58,11.02,3.7,0,7.45-.59,10.82-1.57,1.89-.55,3.81.79,3.94,2.76l1.33,19.82c.09,1.31-.67,2.53-1.87,3.05-5.06,2.19-13.64,4.22-22.1,4.22-19.86,0-35.13-8.85-35.13-33.74v-25.07l-.09-26.19Z" />
+         <Path fill="#6366f1" d="M481.92,93.62c6.07,0,10.67,4.77,10.67,10.67s-4.6,10.58-10.67,10.58-10.58-4.68-10.58-10.58,4.51-10.67,10.58-10.67Z" />
+         <Path fill={colors.text} d="M278.22,28.13c20.47,0,41.63,12.84,41.63,40.68,0,1.97-.11,4.06-.33,6.2-.2,2-1.9,3.51-3.91,3.51h-52.74c0,8.51,5.71,19.23,18.39,19.23,8.98,0,14.63-7.27,17.4-13.19.69-1.48,2.6-1.9,3.83-.82l14.77,12.99c-6.33,10.06-19.43,18.13-36.34,18.13-26.46,0-44.76-18.04-44.76-43.37s17-43.37,42.07-43.37ZM266.16,61.29h25.12c1.88,0,3.32-1.69,2.99-3.55-1.02-5.74-4.67-14.06-15.27-14.06-11.47,0-14.93,8.4-15.84,14.11-.29,1.84,1.14,3.5,3,3.5Z" />
+         <Rect fill={colors.text} x="179.88" y="13.52" width="22.2" height="99.61" rx="3.55" />
+         <Rect fill={colors.text} x="210.03" y="13.52" width="22.2" height="99.61" rx="3.55" />
+       </Svg>
+
+      <TouchableOpacity onPress={toggleTheme} style={styles.headerBtn}>
+        <Ionicons name={isDarkMode ? "sunny" : "moon"} size={24} color={colors.primary} />
+      </TouchableOpacity>
+    </View>
+
+    <FlatList
+      data={posts} 
+      renderItem={renderItem}
+      keyExtractor={item => item.id}
+      contentContainerStyle={{ paddingBottom: 120, paddingTop: 10 }}
+      showsVerticalScrollIndicator={false}
+    />
+
+    {/* FAB - Elevated and Modern */}
+    <TouchableOpacity 
+        style={[styles.fab, { backgroundColor: colors.primary, shadowColor: colors.primary }]} 
+        onPress={() => setIsPostModalVisible(true)}
+    >
+      <Ionicons name="add" size={32} color="white" />
+    </TouchableOpacity>
+
+    {/* --- PROJECT DETAIL VIEW --- */}
+    <Modal visible={!!selectedProject} animationType="slide" presentationStyle="pageSheet">
+      <View style={[styles.detailContainer, { backgroundColor: colors.background }]}>
+       <View style={styles.detailHeaderLine} />
+       <TouchableOpacity onPress={() => setSelectedProject(null)} style={styles.detailClose}>
+         <Ionicons name="chevron-down" size={30} color={colors.subtext} />
+       </TouchableOpacity>
+       
+       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+        <Video
+         source={{ uri: selectedProject?.videoUri }}
+         style={styles.detailVideo}
+         useNativeControls
+         resizeMode={ResizeMode.CONTAIN}
+         shouldPlay={!!selectedProject}
+        />
+        <View style={styles.detailBody}>
+         <Text style={[styles.detailTitle, { color: colors.text }]}>{selectedProject?.user}'s Project</Text>
+         <View style={[styles.detailLocationBadge, { backgroundColor: colors.inputBg }]}>
+            <Ionicons name="location" size={14} color={colors.primary} />
+            <Text style={[styles.detailLocationText, { color: colors.subtext }]}>{selectedProject?.location}</Text>
+         </View>
+         
+         <Text style={[styles.detailDesc, { color: colors.text }]}>{selectedProject?.description}</Text>
+         
+         <Text style={[styles.sectionTitle, { color: colors.text }]}>Technologies Used</Text>
+         <View style={styles.techBadgeContainer}>
+            {selectedProject?.languages?.map((lang, index) => (
+                <View key={index} style={[styles.techBadge, { backgroundColor: colors.primary + '15' }]}>
+                    <Text style={[styles.techText, { color: colors.primary }]}>{lang}</Text>
+                </View>
+            ))}
+         </View>
+        </View>
+       </ScrollView>
+      </View>
+    </Modal>
+
+    {/* --- NEW POST FORM --- */}
+    <Modal visible={isPostModalVisible} animationType="slide" transparent={true}>
+      <View style={styles.glassOverlay}>
+        <View style={[styles.modernForm, { backgroundColor: colors.card }]}>
+          <View style={styles.formTop}>
+            <Text style={[styles.modalTitle, { color: colors.text }]}>Share Project</Text>
+            <TouchableOpacity onPress={() => setIsPostModalVisible(false)}>
+              <Ionicons name="close" size={28} color={colors.subtext} />
             </TouchableOpacity>
           </View>
-        </TouchableOpacity>
-      </Modal>
-   <StatusBar style="auto" />
+
+          <ScrollView showsVerticalScrollIndicator={false}>
+            <View style={styles.mediaRow}>
+              <TouchableOpacity style={[styles.mediaBtn, { backgroundColor: colors.inputBg }]} onPress={recordVideo}>
+                <Ionicons name="camera" size={24} color={colors.primary} />
+                <Text style={[styles.mediaBtnText, { color: colors.text }]}>Camera</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.mediaBtn, { backgroundColor: colors.inputBg }]} onPress={pickVideoFromLibrary}>
+                <Ionicons name="videocam" size={24} color={colors.primary} />
+                <Text style={[styles.mediaBtnText, { color: colors.text }]}>Library</Text>
+              </TouchableOpacity>
+            </View>
+
+            {selectedVideo && (
+              <View style={styles.modernPreview}>
+                <Video source={{ uri: selectedVideo }} style={{ flex: 1 }} resizeMode={ResizeMode.CONTAIN} />
+                <TouchableOpacity style={styles.removeMedia} onPress={() => setSelectedVideo(null)}>
+                  <Ionicons name="trash" size={18} color="white" />
+                </TouchableOpacity>
+              </View>
+            )}
+
+            <TextInput 
+              style={[styles.modernInput, { backgroundColor: colors.inputBg, color: colors.text }]} 
+              placeholder="Tell us about your project..." 
+              placeholderTextColor={colors.subtext}
+              multiline 
+              value={description} 
+              onChangeText={setDescription} 
+            />
+
+            <TextInput 
+              style={[styles.modernInput, { backgroundColor: colors.inputBg, color: colors.text }]} 
+              placeholder="Stack (React, Firebase, etc.)" 
+              placeholderTextColor={colors.subtext}
+              value={techStack} 
+              onChangeText={setTechStack} 
+            />
+
+            <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: colors.primary }]} onPress={handleAddNewPost}>
+              <Text style={styles.primaryBtnText}>Publish Showcase</Text>
+            </TouchableOpacity>
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+
+    {/* Comments Modal ======================================================= */}
+          <Modal
+            visible={isCommentsVisible}
+            animationType="slide"
+            transparent={true}
+            onRequestClose={closeComments}
+          >
+          <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+            <View style={styles.modalOverlay}>
+              <KeyboardAvoidingView
+                style={{ width: '100%' }}
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                keyboardVerticalOffset={0}
+              >
+                <View style={styles.modalContent}>
+                  {/* Header */}
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ fontSize: 20, fontWeight: 'bold' }}>Comments</Text>
+                    <TouchableOpacity onPress={closeComments}>
+                      <Ionicons name="close-circle" size={30} color="gray" />
+                    </TouchableOpacity>
+                </View>
+
+                {/* Comment List */}
+                <FlatList
+                  data={commentsByPost[activeCommentPost?.id] ?? []}
+                  keyExtractor={(item) => item.id}
+                  keyboardShouldPersistTaps="handled"
+                  ListEmptyComponent={
+                    <Text style={{ marginTop: 20, color: '#666' }}>
+                      No comments yet.
+                    </Text>
+                  }
+                  renderItem={({ item }) => (
+                    <View style={{ paddingVertical: 12 }}>
+                      <Text style={{ fontWeight: 'bold' }}>{item.user}</Text>
+                      <Text style={{ color: '#333', marginTop: 4 }}>{item.text}</Text>
+                      <Text style={{ fontSize: 12, color: '#999', marginTop: 2 }}>{item.time}</Text>
+                    </View>
+                  )}
+                />
+
+                {/* Add Comment */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10 }}>
+                  <TextInput
+                  style={[styles.input, { flex: 1, marginRight: 10 }]}
+                  placeholder="Write a comment..."
+                  value={commentText}
+                  onChangeText={setCommentText}
+                  multiline
+                  />
+                  <TouchableOpacity
+                    style={[styles.submitBtn, { marginTop: 0, paddingHorizontal: 15 }]}
+                    onPress={addComment}
+                    >
+                    <Text style={styles.submitText}>Post</Text>
+                  </TouchableOpacity>
+                </View>
+
+            </View>
+          </KeyboardAvoidingView>
+        </View>
+      </TouchableWithoutFeedback>
+    </Modal>
+
+
+    <StatusBar style={isDarkMode ? "light" : "dark"} />
   </SafeAreaView>
  );
 }
 
-// // Placeholder screens for drawer navigation=======================================================
- 
-// function ProfileScreen({ navigation }) {
-//  return (
-//   <SafeAreaView style={styles.mainContainer}>
-//    <View style={styles.header}>
-//     <TouchableOpacity onPress={() => navigation.openDrawer()}>
-//      <Text style={styles.menuIcon}>≡</Text>
-//     </TouchableOpacity>
-//     <Text style={styles.headerTitle}>My Profile</Text>
-//     <View style={{ width: 32 }} /> {/* Empty view to balance the header layout */}
-//    </View>
-//    <View style={styles.centeredContent}>
-//     <Ionicons name="person-circle-outline" size={100} color="#6366f1" />
-//     <Text>Profile Screen</Text>
-//    </View>
-//   </SafeAreaView>
-//  );
-// }
-
-function AboutUs({ navigation }) {
- return (
-  <SafeAreaView style={styles.mainContainer}>
-   <View style={styles.header}>
-    <TouchableOpacity onPress={() => navigation.openDrawer()}>
-     <Text style={styles.menuIcon}>≡</Text>
-    </TouchableOpacity>
-    <Text style={styles.headerTitle}>About Us</Text>
-    <View style={{ width: 32 }} />
-   </View>
-   <View style={styles.centeredContent}>
-    <Text>About Us Screen</Text>
-   </View>
-  </SafeAreaView>
- );
-}
-
-function Events({ navigation }) {
- return (
-  <SafeAreaView style={styles.mainContainer}>
-   <View style={styles.header}>
-    <TouchableOpacity onPress={() => navigation.openDrawer()}>
-     <Text style={styles.menuIcon}>≡</Text>
-    </TouchableOpacity>
-    <Text style={styles.headerTitle}>Events</Text>
-    <View style={{ width: 32 }} />
-   </View>
-   <View style={styles.centeredContent}>
-    <Text>Events Screen</Text>
-   </View>
-  </SafeAreaView>
- );
-}
-
+// ---  MAIN APP EXPORT ---
 export default function App() {
-  return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+  const linking = {
+  prefixes: [Linking.createURL('/')],
+  config: {
+    screens: {
+      "Project Showcase": "post/:id",
+    },
+  },
+};
+
+ return (
+  <GestureHandlerRootView style={{ flex: 1 }}>
+    <ThemeProvider>
       <NavigationContainer>
         <Stack.Navigator initialRouteName="Signup" screenOptions={{ headerShown: false }}>
           {/* Auth screens first */}
@@ -432,262 +524,158 @@ export default function App() {
           {/* Main app (drawer) */}
           <Stack.Screen name="Main">
             {() => (
-              <Drawer.Navigator
+              <drawer.Navigator 
                 initialRouteName="Project Showcase"
                 screenOptions={{
                   headerShown: false,
-                  drawerStyle: { backgroundColor: "#fff", width: 240 },
-                  sceneContainerStyle: { flex: 1 },
+                  drawerStyle: { width: 240 },
                 }}
               >
-                <Drawer.Screen name="Project Showcase" component={Project_Showcase} />
-                <Drawer.Screen name="My Profile" component={ProfileScreen} />
-                <Drawer.Screen name="About Us" component={AboutUs} />
-                <Drawer.Screen name="Events" component={Events} />
-              </Drawer.Navigator>
+                <drawer.Screen name="Project Showcase" component={Project_Showcase} />
+                <drawer.Screen name="My Profile" component={ProfileScreen} />
+                <drawer.Screen name="Events" component={EventsScreen} />
+                <drawer.Screen name="Dashboard" component={Dashboard} />
+              </drawer.Navigator>
             )}
           </Stack.Screen>
         </Stack.Navigator>
       </NavigationContainer>
-    </GestureHandlerRootView>
-  );
+    </ThemeProvider>
+  </GestureHandlerRootView>
+ );
 }
 
 const styles = StyleSheet.create({
- mainContainer: {
-  flex: 1,
-  backgroundColor: '#f8f8f8',
- },
+ mainContainer: { flex: 1 },
  header: {
   flexDirection: 'row',
   justifyContent: 'space-between',
   alignItems: 'center',
   paddingHorizontal: 20,
-  paddingVertical: 15,
-  borderBottomWidth: 1,
-  borderBottomColor: '#eee',
-  backgroundColor: '#fff',
+  paddingBottom: 15,
+  borderBottomWidth: 0.5,
  },
- menuIcon: {
-  fontSize: 32,
-  fontWeight: 'bold',
+ headerBtn: {
+  width: 40,
+  height: 40,
+  borderRadius: 20,
+  justifyContent: 'center',
+  alignItems: 'center',
+ },
+ cardWrapper: {
+  paddingHorizontal: 12,
+  paddingVertical: 8,
  },
  card: {
-  backgroundColor: '#fff',
-  marginBottom: 20,
-  marginHorizontal: 15,
-  borderRadius: 15,
+  borderRadius: 24,
   overflow: 'hidden',
-  elevation: 3,
-  marginTop: 10
+  borderWidth: 1,
+  elevation: 2,
+  shadowColor: "#000",
+  shadowOffset: { width: 0, height: 4 },
+  shadowOpacity: 0.05,
+  shadowRadius: 10,
  },
- cardHeader: {
-    flexDirection: 'row',
+ cardHeader: { flexDirection: 'row', alignItems: 'center', padding: 16 },
+ avatar: { width: 38, height: 38, borderRadius: 12, marginRight: 12 },
+ username: { fontWeight: '700', fontSize: 15 },
+ location: { fontSize: 11, marginTop: 1 },
+ menuDots: { position: 'absolute', top: 20, right: 16, zIndex: 10 },
+ videoContainer: { width: '100%', height: 320, position: 'relative' },
+ videoThumbnail: { width: '100%', height: '100%' },
+ playOverlay: {
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, 
+    justifyContent: 'center', 
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,   // 👈 smaller vertical padding
-  },
-
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#6366f1',
-    marginRight: 20,
-  },
- username: {
-  fontWeight: 'bold',
-  fontSize: 16
+    backgroundColor: 'rgba(0,0,0,0.1)' 
  },
- location: {
-  fontSize: 12,
-  color: '#666'
+ cardFooter: { 
+    flexDirection: 'row', 
+    justifyContent: 'space-between', 
+    paddingHorizontal: 16, 
+    paddingTop: 16 
  },
- videoThumbnail: {
-  width: '90%',
-  height: 250
- },
- cardFooter: {
-  flexDirection: 'row',
-  padding: 15
- },
+ actionGroup: { flexDirection: 'row', alignItems: 'center' },
+ descriptionPreview: { paddingHorizontal: 16, paddingVertical: 12 },
+ previewText: { fontSize: 14, lineHeight: 18 },
  fab: {
   position: 'absolute',
-  bottom: 30,
-  alignSelf: 'center',
-  backgroundColor: '#6366f1',
-  width: 65,
-  height: 65,
-  borderRadius: 32.5,
+  bottom: 40,
+  right: 25,
+  width: 60,
+  height: 60,
+  borderRadius: 20,
   justifyContent: 'center',
   alignItems: 'center',
-  elevation: 5,
- },
- modalOverlay: {
-  flex: 1,
-  backgroundColor: 'rgba(0,0,0,0.5)',
-  justifyContent: 'flex-end'
- },
- modalContent: {
-  height: height * 0.8,
-  backgroundColor: 'white',
-  borderTopLeftRadius: 25,
-  borderTopRightRadius: 25,
-  padding: 20
- },
- closeBtn: {
-  alignSelf: 'flex-end',
-  marginBottom: 10
- },
- detailVideo: {
-  width: '100%',
-  height: 300,
-  borderRadius: 15,
-  backgroundColor: '#000'
- },
- detailTextContainer: {
-  marginTop: 20
- },
- detailTitle: {
-  fontSize: 24,
-  fontWeight: 'bold'
- },
- detailDesc: {
-  fontSize: 16,
-  color: '#444',
-  marginTop: 10
- },
- langHeader: {
-  fontWeight: 'bold',
-  marginTop: 15
- },
- languages: {
-  color: '#6366f1',
-  fontSize: 16,
-  marginTop: 5
- },
- centeredOverlay: {
-  flex: 1,
-  backgroundColor: 'rgba(0,0,0,0.7)', // Darker background to focus on modal
-  justifyContent: 'center',
-  alignItems: 'center',
- },
- postFormContainer: {
-  width: '90%',      
-  maxWidth: 400,     
-  maxHeight: height * 0.8, 
-  backgroundColor: 'white',
-  borderRadius: 25,
-  padding: 20,
-  elevation: 10,
-  shadowColor: '#000',
-  shadowOffset: { width: 0, height: 5 },
+  elevation: 8,
+  shadowOffset: { width: 0, height: 4 },
   shadowOpacity: 0.3,
+  shadowRadius: 8,
  },
- postHeader: {
-  flexDirection: 'row',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  marginBottom: 20,
- },
- modalTitle: {
-  fontSize: 22,
-  fontWeight: 'bold',
-  color: '#333',
- },
- inputLabel: {
-  fontWeight: '600',
-  marginTop: 15,
-  marginBottom: 2,
-  color: '#555',
- },
- input: {
-  borderWidth: 1,
-  borderColor: '#ddd',
-  borderRadius: 10,
-  padding: 10,
-  fontSize: 14,
-  backgroundColor: '#fafafa',
- },
- imageUploadPlaceholder: {
-  borderWidth: 2,
-  borderStyle: 'dashed',
-  borderColor: '#6366f1',
-  borderRadius: 10,
-  height: 100,
-  justifyContent: 'center',
-  alignItems: 'center',
-  backgroundColor: '#f0f1ff',
- },
- submitBtn: {
-  backgroundColor: '#6366f1',
-  padding: 15,
-  borderRadius: 12,
-  alignItems: 'center',
-  marginTop: 25,
-  marginBottom: 10,
- },
- submitText: {
-  color: 'white',
-  fontWeight: 'bold',
-  fontSize: 16,
- },
- videoPreviewContainer: {
-  width: '100%',
-  height: 200,
-  marginTop: 15,
-  position: 'relative',
- },
- previewVideo: {
-  width: '100%',
-  height: '100%',
-  borderRadius: 15,
-  backgroundColor: '#000',
- },
- deleteBadge: {
-  position: 'absolute',
-  top: -10,
-  right: -10,
-  backgroundColor: '#ff4d4d',
-  width: 28,
-  height: 28,
-  borderRadius: 14,
-  justifyContent: 'center',
-  alignItems: 'center',
-  elevation: 5,
-  zIndex: 10,
- },
-menuDots: {
-  position: 'absolute',
-  top: 15,
-  right: 15,
-  zIndex: 10,
-  padding: 5,
- },
- menuOverlay: {
-  flex: 1,
-  backgroundColor: 'rgba(0,0,0,0.3)',
-  justifyContent: 'center',
-  alignItems: 'center',
- },
- menuContainer: {
-  width: 200,
-  backgroundColor: 'white',
-  borderRadius: 15,
-  padding: 5,
-  elevation: 5,
- },
- menuOption: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  padding: 15,
-  borderBottomWidth: 1,
-  borderBottomColor: '#eee',
- },
- menuOptionText: {
-  marginLeft: 10,
-  fontSize: 16,
-  fontWeight: '500',
- },
-});
 
+ // Detail View
+ detailContainer: { flex: 1 },
+ detailHeaderLine: { 
+    width: 40, height: 5, backgroundColor: '#ccc', 
+    borderRadius: 3, alignSelf: 'center', marginTop: 10 
+ },
+ detailClose: { alignSelf: 'center', padding: 10 },
+ detailVideo: { width: '100%', height: 400, backgroundColor: '#000' },
+ detailBody: { padding: 24 },
+ detailTitle: { fontSize: 26, fontWeight: '800' },
+ detailLocationBadge: { 
+    flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start',
+    paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, marginTop: 8
+ },
+ detailLocationText: { fontSize: 13, marginLeft: 4, fontWeight: '600' },
+ detailDesc: { fontSize: 17, marginTop: 20, lineHeight: 26, opacity: 0.9 },
+ sectionTitle: { fontSize: 18, fontWeight: '700', marginTop: 30 },
+ techBadgeContainer: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 15, gap: 10 },
+ techBadge: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12 },
+ techText: { fontWeight: '700', fontSize: 14 },
+
+ // Form Styles
+ glassOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' },
+ modernForm: { borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 25, height: height * 0.8 },
+ formTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 25 },
+ modalTitle: { fontSize: 22, fontWeight: '800' },
+ mediaRow: { flexDirection: 'row', gap: 15 },
+ mediaBtn: { flex: 1, height: 80, borderRadius: 18, justifyContent: 'center', alignItems: 'center' },
+ mediaBtnText: { marginTop: 8, fontSize: 12, fontWeight: '600' },
+ modernPreview: { height: 150, borderRadius: 18, overflow: 'hidden', marginTop: 15 },
+ removeMedia: { position: 'absolute', top: 10, right: 10, backgroundColor: 'rgba(255,0,0,0.8)', padding: 8, borderRadius: 10 },
+ modernInput: { borderRadius: 18, padding: 18, marginTop: 15, fontSize: 16 },
+ primaryBtn: { height: 60, borderRadius: 20, justifyContent: 'center', alignItems: 'center', marginTop: 30 },
+ primaryBtnText: { color: 'white', fontSize: 17, fontWeight: '700' },
+
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)', // Dim the background
+    justifyContent: 'flex-end',         // Pull content to bottom
+  },
+  modalContent: {
+    height: height * 0.75,              // Set a specific height (e.g., 75%)
+    backgroundColor: 'white',           // Use a solid color (or colors.card for dark mode)
+    borderTopLeftRadius: 25,
+    borderTopRightRadius: 25,
+    padding: 20,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#ddd',
+    borderRadius: 10,
+    padding: 10,
+    fontSize: 14,
+    backgroundColor: '#fafafa',
+  },
+  submitBtn: {
+    backgroundColor: '#6366f1',
+    padding: 15,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  submitText: {
+    color: 'white',
+    fontWeight: 'bold',
+  },
+});
