@@ -25,10 +25,12 @@ import { createDrawerNavigator } from '@react-navigation/drawer';
 import { NavigationContainer } from '@react-navigation/native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import ProfileScreen from "./src/screens/ProfileScreen"
-import EventsScreen from "./src/screens/EventsScreen"
+// Import your custom screens
+import ProfileScreen from "./src/screens/ProfileScreen";
+import EventsScreen from "./src/screens/EventsScreen";
+import Dashboard from './src/screens/Dashboard'; // Added Dashboard import
 
-const { height, width } = Dimensions.get('window'); // Needed for the 80% modal height
+const { height, width } = Dimensions.get('window');
 const drawer = createDrawerNavigator();
 
 const POSTS = [
@@ -50,7 +52,6 @@ const POSTS = [
  },
 ];
 
-
 function Project_Showcase({navigation}) {
  const [posts, setPosts] = useState(POSTS);
  const [description, setDescription] = useState('');
@@ -58,81 +59,68 @@ function Project_Showcase({navigation}) {
  const [selectedProject, setSelectedProject] = useState(null);
  const [isPostModalVisible, setIsPostModalVisible] = useState(false);
  const [selectedVideo, setSelectedVideo] = useState(null);
-  const [menuVisible, setMenuVisible] = useState(false);
-  const [activePostId, setActivePostId] = useState(null);
+ const [menuVisible, setMenuVisible] = useState(false);
+ const [activePostId, setActivePostId] = useState(null);
 
-  // Function to handle deletion
-  const deletePost = (id) => {
+ const deletePost = (id) => {
     setPosts(posts.filter(post => post.id !== id));
     setMenuVisible(false);
   };
 
- // Function to pick video from library=======================================================
  const pickVideoFromLibrary = async () => {
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) {
    alert("Permission required to access camera roll.");
    return;
   }
-
   const result = await ImagePicker.launchImageLibraryAsync({
    mediaTypes: ImagePicker.MediaTypeOptions.Videos,
    allowsEditing: true,
    quality: 1,
   });
-
   if (!result.canceled) {
    setSelectedVideo(result.assets[0].uri);
   }
  };
 
-// Function to pick images from library=======================================================
  const pickImagesFromLibrary = async () => {
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) {
    alert("Permission required to access camera roll.");
    return;
   }
-
   const result = await ImagePicker.launchImageLibraryAsync({
    mediaTypes: ImagePicker.MediaTypeOptions.Photos,
    allowsEditing: true,
    quality: 1,
   });
-
   if (!result.canceled) {
    setSelectedVideo(result.assets[0].uri);
   }
  };
 
- // Function to record video using camera=======================================================
  const recordVideo = async () => {
   const permission = await ImagePicker.requestCameraPermissionsAsync();
   if (!permission.granted) {
    alert("Permission required to access camera.");
    return;
   }
-
   const result = await ImagePicker.launchCameraAsync({
    mediaTypes: ImagePicker.MediaTypeOptions.Videos,
    allowsEditing: true,
    quality: 1,
   });
-
   if (!result.canceled) {
    setSelectedVideo(result.assets[0].uri);
   }
  };
 
-
- // Render function for each post card=======================================================
  const renderItem = ({ item }) => (
   <TouchableOpacity
    style={styles.card}
    onPress={() => setSelectedProject(item)}
    activeOpacity={0.9}
   >
-
     <TouchableOpacity 
       style={styles.menuDots} 
       onPress={() => {
@@ -173,7 +161,6 @@ function Project_Showcase({navigation}) {
     alert("Please provide at least a video and a description.");
     return;
    }
-
    const newProjectObject = {
     id: Date.now().toString(),
     user: 'Current User',
@@ -182,23 +169,18 @@ function Project_Showcase({navigation}) {
     description: description,
     languages: techStack.split(',').map(s => s.trim()),
    };
-
-   // Update the list (putting the newest at the top)
    setPosts([newProjectObject, ...posts]);
-
-   // Reset form and close modal
    setSelectedVideo(null);
    setDescription('');
    setTechStack('');
    setIsPostModalVisible(false);
   };
 
-
  return (
   <SafeAreaView style={styles.mainContainer}>
   <View style={styles.header}>
   <TouchableOpacity onPress={() => navigation.openDrawer()}>
-     <Text style={styles.menuIcon}>≡</Text>
+      <Text style={styles.menuIcon}>≡</Text>
     </TouchableOpacity>
     <Svg width="120" height="40" viewBox="0 0 550 130">
      <Path fill="black" d="M8.4,71.43c0-24.46,19.43-43.37,44.15-43.37,15.66,0,29.05,7.21,36.68,19.58.87,1.42.42,3.28-.99,4.15l-5.11,3.14c-1.66,1.02-3.86.33-4.59-1.47-3.66-9.04-12.37-16.12-27.04-16.12-16.91,0-29.31,13.17-29.31,34.1s10.38,34.23,30.44,34.23c14.72,0,22.51-7.61,25.6-15.63.72-1.87,2.93-2.65,4.64-1.6l5.02,3.08c1.42.87,1.87,2.73,1,4.14-7.29,11.76-21.13,19.15-36.25,19.15-25.33,0-44.24-19.08-44.24-43.37Z" />
@@ -226,7 +208,6 @@ function Project_Showcase({navigation}) {
     <Ionicons name="add" size={35} color="white" />
    </TouchableOpacity>
 
- {/* Modal for project details=======================================================  */}
    <Modal visible={!!selectedProject} animationType="slide" transparent={true}>
     <View style={styles.modalOverlay}>
      <View style={styles.modalContent}>
@@ -253,7 +234,6 @@ function Project_Showcase({navigation}) {
     </View>
    </Modal>
 
-{/* // Modal for creating new post======================================================= */}
    <Modal
     visible={isPostModalVisible}
     animationType="fade"
@@ -270,14 +250,12 @@ function Project_Showcase({navigation}) {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
-      
        <Text style={styles.inputLabel}>Demo Video (Mandatory)</Text>
        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <TouchableOpacity
          style={[styles.submitBtn, { flex: 1, marginRight: 5 }]} onPress={recordVideo}>
          <Text style={styles.submitText}>Record</Text>
         </TouchableOpacity>
-
         <TouchableOpacity
          style={[styles.submitBtn, { flex: 1, marginLeft: 5 }]} onPress={pickVideoFromLibrary}>
          <Text style={styles.submitText}>Upload</Text>
@@ -292,7 +270,6 @@ function Project_Showcase({navigation}) {
           useNativeControls
           resizeMode={ResizeMode.CONTAIN}
          />
-
          <TouchableOpacity 
           style={styles.deleteBadge} 
           onPress={() => setSelectedVideo(null)}
@@ -314,7 +291,7 @@ function Project_Showcase({navigation}) {
         placeholder="What did you build?"
         multiline
         value={description}
-        onChangeText={setDescription} // Bind state
+        onChangeText={setDescription}
        />
 
        <Text style={styles.inputLabel}>Tech Stack (Comma separated)</Text>
@@ -322,7 +299,7 @@ function Project_Showcase({navigation}) {
         style={styles.input} 
         placeholder="React Native, Firebase, etc." 
         value={techStack}
-        onChangeText={setTechStack} // Bind state
+        onChangeText={setTechStack}
        />
 
        <TouchableOpacity style={styles.submitBtn} onPress={() => {newPost()}}>
@@ -345,11 +322,10 @@ function Project_Showcase({navigation}) {
           onPress={() => setMenuVisible(false)}
         >
           <View style={styles.menuContainer}>
-            <TouchableOpacity style={styles.menuOption} onPress={() => { /* Add Edit Logic */ }}>
+            <TouchableOpacity style={styles.menuOption} onPress={() => { }}>
               <Ionicons name="create-outline" size={20} color="black" />
               <Text style={styles.menuOptionText}>Edit Post</Text>
             </TouchableOpacity>
-            
             <TouchableOpacity 
               style={[styles.menuOption, { borderBottomWidth: 0 }]} 
               onPress={() => deletePost(activePostId)}
@@ -365,26 +341,7 @@ function Project_Showcase({navigation}) {
  );
 }
 
-// // Placeholder screens for drawer navigation=======================================================
- 
-// function ProfileScreen({ navigation }) {
-//  return (
-//   <SafeAreaView style={styles.mainContainer}>
-//    <View style={styles.header}>
-//     <TouchableOpacity onPress={() => navigation.openDrawer()}>
-//      <Text style={styles.menuIcon}>≡</Text>
-//     </TouchableOpacity>
-//     <Text style={styles.headerTitle}>My Profile</Text>
-//     <View style={{ width: 32 }} /> {/* Empty view to balance the header layout */}
-//    </View>
-//    <View style={styles.centeredContent}>
-//     <Ionicons name="person-circle-outline" size={100} color="#6366f1" />
-//     <Text>Profile Screen</Text>
-//    </View>
-//   </SafeAreaView>
-//  );
-// }
-
+// Keeping your placeholder for AboutUs as requested
 function AboutUs({ navigation }) {
  return (
   <SafeAreaView style={styles.mainContainer}>
@@ -402,29 +359,12 @@ function AboutUs({ navigation }) {
  );
 }
 
-// function Events({ navigation }) {
-//  return (
-//   <SafeAreaView style={styles.mainContainer}>
-//    <View style={styles.header}>
-//     <TouchableOpacity onPress={() => navigation.openDrawer()}>
-//      <Text style={styles.menuIcon}>≡</Text>
-//     </TouchableOpacity>
-//     <Text style={styles.headerTitle}>Events</Text>
-//     <View style={{ width: 32 }} />
-//    </View>
-//    <View style={styles.centeredContent}>
-//     <Text>Events Screen</Text>
-//    </View>
-//   </SafeAreaView>
-//  );
-// }
-
 export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <NavigationContainer>
         <drawer.Navigator 
-          initialRouteName="Project Showcase"
+          initialRouteName="Project Showcase" 
           screenOptions={{
             headerShown: false,
             drawerStyle: {
@@ -434,8 +374,13 @@ export default function App() {
             sceneContainerStyle: { flex: 1 },
           }}
         >
+          
+          <drawer.Screen name="Dashboard" component={Dashboard} />
+          
           <drawer.Screen name="Project Showcase" component={Project_Showcase} />
           <drawer.Screen name="My Profile" component={ProfileScreen} />
+          
+          
           <drawer.Screen name="About Us" component={AboutUs} />
           <drawer.Screen name="Events" component={EventsScreen} />
         </drawer.Navigator>
@@ -476,10 +421,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 8,   // 👈 smaller vertical padding
+    paddingVertical: 8,
   },
-
-  avatar: {
+ avatar: {
     width: 40,
     height: 40,
     borderRadius: 20,
@@ -495,7 +439,7 @@ const styles = StyleSheet.create({
   color: '#666'
  },
  videoThumbnail: {
-  width: '90%',
+  width: '100%',
   height: 250
  },
  cardFooter: {
@@ -559,7 +503,7 @@ const styles = StyleSheet.create({
  },
  centeredOverlay: {
   flex: 1,
-  backgroundColor: 'rgba(0,0,0,0.7)', // Darker background to focus on modal
+  backgroundColor: 'rgba(0,0,0,0.7)',
   justifyContent: 'center',
   alignItems: 'center',
  },
@@ -680,5 +624,13 @@ menuDots: {
   fontSize: 16,
   fontWeight: '500',
  },
+ headerTitle: {
+  fontSize: 20,
+  fontWeight: 'bold',
+ },
+ centeredContent: {
+  flex: 1,
+  justifyContent: 'center',
+  alignItems: 'center',
+ },
 });
-
