@@ -2,22 +2,29 @@ import 'react-native-gesture-handler';
 import React, { useState, createContext, useContext } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import {
- StyleSheet,
+StyleSheet,
  Text,
  View,
  FlatList,
- Dimensions,
+ Share,
+ Alert,
+ Image,
  TouchableOpacity,
  Modal,
+ Dimensions,
  ScrollView,
  TextInput,
- Alert,
+ KeyboardAvoidingView,
+ Platform,
+ TouchableWithoutFeedback,
+ Keyboard,
 } from 'react-native';
 import {  SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { Video, ResizeMode } from 'expo-av';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import * as Linking from 'expo-linking';
 
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import { NavigationContainer } from '@react-navigation/native';
@@ -73,7 +80,7 @@ const INITIAL_POSTS = [
 ];
 
 // --- 2. PROJECT SHOWCASE SCREEN ---
-function Project_Showcase({ navigation }) {
+function Project_Showcase({ navigation, route }) {
  const { colors, isDarkMode, toggleTheme } = useTheme();
  
  const [posts, setPosts] = useState(INITIAL_POSTS);
@@ -85,6 +92,13 @@ function Project_Showcase({ navigation }) {
  const [description, setDescription] = useState('');
  const [techStack, setTechStack] = useState('');
  const [selectedVideo, setSelectedVideo] = useState(null);
+
+ const [likedPosts, setLikedPosts] = useState({});
+ const [commentsByPost, setCommentsByPost] = useState({});
+ const [isCommentsVisible, setIsCommentsVisible] = useState(false);
+ const [commentText, setCommentText] = useState('');
+ const [activeCommentPost, setActiveCommentPost] = useState(null);
+
 
  const pickVideoFromLibrary = async () => {
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -133,6 +147,84 @@ function Project_Showcase({ navigation }) {
     setMenuVisible(false);
  };
 
+ // Function to toggle like button
+  const toggleLike = (id) => {
+    setLikedPosts(prev => ({
+      ...prev,
+      [id]: !prev[id],
+    }));
+  };
+
+  // Function to share post
+  const sharePost = async (post) => {
+    try {
+      const deepLink = Linking.createURL(`post/${post.id}`);
+
+      await Share.share({
+        message:
+          `Check out this project on Collect.\n\n` +
+          `${post.description}\n\n` +
+          `Open in app:\n${deepLink}`
+      });
+    } catch (error) {
+      Alert.alert("Error", "Could not share this post.");
+    }
+  };
+
+
+  // Open correct post from shared link
+  React.useEffect(() => {
+    const id = route?.params?.id;
+    if (!id) return;
+
+    const postToOpen = posts.find(p => p.id === id);
+    if (postToOpen) {
+      setSelectedProject(postToOpen);
+    } else {
+      Alert.alert("Post not found");
+    }
+  }, [route?.params?.id, posts]);
+
+  // Function to open comments modal
+  const openComments = (post) => {
+    setActiveCommentPost(post);
+    setIsCommentsVisible(true);
+  };
+
+  // Functions to close comments modal
+  const closeComments = () => {
+    setIsCommentsVisible(false);
+    setActiveCommentPost(null);
+    setCommentText('');
+  };
+
+  // Function to add comment on post
+  const addComment = () => {
+    if (!activeCommentPost) return;
+
+    const text = commentText.trim();
+    if (!text) return;
+
+    const newComment = {
+      id: Date.now().toString(),
+      user: 'Current User',
+      text,
+      time: new Date().toLocaleString(),
+    };
+
+    setCommentsByPost(prev => {
+      const existing = prev[activeCommentPost.id] ?? [];
+      return {
+        ...prev,
+        [activeCommentPost.id]: [newComment, ...existing], // newest first
+      };
+    });
+
+    setCommentText('');
+  };
+
+
+
  const renderItem = ({ item }) => (
   <View style={[styles.cardWrapper]}>
     <TouchableOpacity
@@ -173,12 +265,18 @@ function Project_Showcase({ navigation }) {
     </View>
 
     <View style={styles.cardFooter}>
-        <View style={styles.actionGroup}>
-            <Ionicons name="heart-outline" size={26} color={colors.text} />
-            <Ionicons name="chatbubble-outline" size={24} color={colors.text} style={{ marginLeft: 20 }} />
-            <Ionicons name="paper-plane-outline" size={24} color={colors.text} style={{ marginLeft: 20 }} />
-        </View>
-        <Ionicons name="bookmark-outline" size={24} color={colors.text} />
+        <TouchableOpacity onPress={() => toggleLike(item.id)}>
+          <Ionicons name={likedPosts[item.id] ? "heart" : "heart-outline"} size={24} color={likedPosts[item.id] ? "red" : "black"}/>
+        </TouchableOpacity>
+
+        <TouchableOpacity onPress={() => sharePost(item)}>
+          <Ionicons name="share-social-outline" size={24} color="black" style={{ marginLeft: 15 }}/>
+        </TouchableOpacity>
+
+      <TouchableOpacity onPress={() => openComments(item)}>
+          <Ionicons name="chatbubble-outline" size={24} color="black" style={{ marginLeft: 15 }}/>
+      </TouchableOpacity>
+
     </View>
     
     <View style={styles.descriptionPreview}>
@@ -326,32 +424,88 @@ function Project_Showcase({ navigation }) {
       </View>
     </Modal>
 
+    {/* Comments Modal ======================================================= */}
+          <Modal
+            visible={isCommentsVisible}
+            animationType="slide"
+            transparent={true}
+            onRequestClose={closeComments}
+          >
+          <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+            <View style={styles.modalOverlay}>
+              <KeyboardAvoidingView
+                style={{ width: '100%' }}
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                keyboardVerticalOffset={0}
+              >
+                <View style={styles.modalContent}>
+                  {/* Header */}
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ fontSize: 20, fontWeight: 'bold' }}>Comments</Text>
+                    <TouchableOpacity onPress={closeComments}>
+                      <Ionicons name="close-circle" size={30} color="gray" />
+                    </TouchableOpacity>
+                </View>
+
+                {/* Comment List */}
+                <FlatList
+                  data={commentsByPost[activeCommentPost?.id] ?? []}
+                  keyExtractor={(item) => item.id}
+                  keyboardShouldPersistTaps="handled"
+                  ListEmptyComponent={
+                    <Text style={{ marginTop: 20, color: '#666' }}>
+                      No comments yet.
+                    </Text>
+                  }
+                  renderItem={({ item }) => (
+                    <View style={{ paddingVertical: 12 }}>
+                      <Text style={{ fontWeight: 'bold' }}>{item.user}</Text>
+                      <Text style={{ color: '#333', marginTop: 4 }}>{item.text}</Text>
+                      <Text style={{ fontSize: 12, color: '#999', marginTop: 2 }}>{item.time}</Text>
+                    </View>
+                  )}
+                />
+
+                {/* Add Comment */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10 }}>
+                  <TextInput
+                  style={[styles.input, { flex: 1, marginRight: 10 }]}
+                  placeholder="Write a comment..."
+                  value={commentText}
+                  onChangeText={setCommentText}
+                  multiline
+                  />
+                  <TouchableOpacity
+                    style={[styles.submitBtn, { marginTop: 0, paddingHorizontal: 15 }]}
+                    onPress={addComment}
+                    >
+                    <Text style={styles.submitText}>Post</Text>
+                  </TouchableOpacity>
+                </View>
+
+            </View>
+          </KeyboardAvoidingView>
+        </View>
+      </TouchableWithoutFeedback>
+    </Modal>
+
+
     <StatusBar style={isDarkMode ? "light" : "dark"} />
   </SafeAreaView>
  );
 }
 
-// --- 3. ABOUT US SCREEN ---
-function AboutUs({ navigation }) {
- const { colors } = useTheme();
- return (
-  <SafeAreaView style={[styles.mainContainer, { backgroundColor: colors.background }]}>
-   <View style={[styles.header, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
-    <TouchableOpacity onPress={() => navigation.openDrawer()}>
-     <Text style={[styles.menuIcon, { color: colors.text }]}>≡</Text>
-    </TouchableOpacity>
-    <Text style={[styles.headerTitle, { color: colors.text }]}>About Us</Text>
-    <View style={{ width: 32 }} />
-   </View>
-   <View style={styles.centeredContent}>
-    <Text style={{ color: colors.text, fontSize: 18 }}>Collect Halifax Community Hub</Text>
-   </View>
-  </SafeAreaView>
- );
-}
-
-// --- 4. MAIN APP EXPORT ---
+// ---  MAIN APP EXPORT ---
 export default function App() {
+  const linking = {
+  prefixes: [Linking.createURL('/')],
+  config: {
+    screens: {
+      "Project Showcase": "post/:id",
+    },
+  },
+};
+
  return (
   <GestureHandlerRootView style={{ flex: 1 }}>
     <ThemeProvider>
@@ -365,7 +519,6 @@ export default function App() {
         >
           <drawer.Screen name="Project Showcase" component={Project_Showcase} />
           <drawer.Screen name="My Profile" component={ProfileScreen} />
-          <drawer.Screen name="About Us" component={AboutUs} />
           <drawer.Screen name="Events" component={EventsScreen} />
           <drawer.Screen name="Dashboard" component={Dashboard} />
         </drawer.Navigator>
@@ -476,5 +629,36 @@ const styles = StyleSheet.create({
  removeMedia: { position: 'absolute', top: 10, right: 10, backgroundColor: 'rgba(255,0,0,0.8)', padding: 8, borderRadius: 10 },
  modernInput: { borderRadius: 18, padding: 18, marginTop: 15, fontSize: 16 },
  primaryBtn: { height: 60, borderRadius: 20, justifyContent: 'center', alignItems: 'center', marginTop: 30 },
- primaryBtnText: { color: 'white', fontSize: 17, fontWeight: '700' }
+ primaryBtnText: { color: 'white', fontSize: 17, fontWeight: '700' },
+
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)', // Dim the background
+    justifyContent: 'flex-end',         // Pull content to bottom
+  },
+  modalContent: {
+    height: height * 0.75,              // Set a specific height (e.g., 75%)
+    backgroundColor: 'white',           // Use a solid color (or colors.card for dark mode)
+    borderTopLeftRadius: 25,
+    borderTopRightRadius: 25,
+    padding: 20,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#ddd',
+    borderRadius: 10,
+    padding: 10,
+    fontSize: 14,
+    backgroundColor: '#fafafa',
+  },
+  submitBtn: {
+    backgroundColor: '#6366f1',
+    padding: 15,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  submitText: {
+    color: 'white',
+    fontWeight: 'bold',
+  },
 });
