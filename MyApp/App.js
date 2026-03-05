@@ -23,12 +23,12 @@ import { createDrawerNavigator } from '@react-navigation/drawer';
 import { NavigationContainer } from '@react-navigation/native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-// Import your custom screens
-import  ProfileScreen  from "./src/screens/ProfileScreen";
-import  EventsScreen  from "./src/screens/EventsScreen";
+import ProfileScreen from "./src/screens/ProfileScreen"
+import EventsScreen from "./src/screens/EventsScreen"
+import Dashboard from "./src/screens/Dashboard"
 
 const { height, width } = Dimensions.get('window');
-const Drawer = createDrawerNavigator();
+const drawer = createDrawerNavigator();
 
 // --- 1. THEME CONTEXT ---
 const ThemeContext = createContext();
@@ -356,18 +356,19 @@ export default function App() {
   <GestureHandlerRootView style={{ flex: 1 }}>
     <ThemeProvider>
       <NavigationContainer>
-        <Drawer.Navigator 
+        <drawer.Navigator 
           initialRouteName="Project Showcase"
           screenOptions={{
             headerShown: false,
             drawerStyle: { width: 240 },
           }}
         >
-          <Drawer.Screen name="Project Showcase" component={Project_Showcase} />
-          <Drawer.Screen name="My Profile" component={ProfileScreen} />
-          <Drawer.Screen name="About Us" component={AboutUs} />
-          <Drawer.Screen name="Events" component={EventsScreen} />
-        </Drawer.Navigator>
+          <drawer.Screen name="Project Showcase" component={Project_Showcase} />
+          <drawer.Screen name="My Profile" component={ProfileScreen} />
+          <drawer.Screen name="About Us" component={AboutUs} />
+          <drawer.Screen name="Events" component={EventsScreen} />
+          <drawer.Screen name="Dashboard" component={Dashboard} />
+        </drawer.Navigator>
       </NavigationContainer>
     </ThemeProvider>
   </GestureHandlerRootView>
