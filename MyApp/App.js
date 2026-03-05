@@ -14,12 +14,17 @@ import {
  Dimensions,
  ScrollView,
  TextInput,
+ KeyboardAvoidingView,
+ Platform,
+ TouchableWithoutFeedback,
+ Keyboard,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { Video, ResizeMode } from 'expo-av';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import * as Linking from 'expo-linking';
 
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import { NavigationContainer } from '@react-navigation/native';
@@ -51,21 +56,102 @@ const POSTS = [
 ];
 
 
-function Project_Showcase({navigation}) {
+function Project_Showcase({navigation, route}) {
  const [posts, setPosts] = useState(POSTS);
  const [description, setDescription] = useState('');
  const [techStack, setTechStack] = useState('');
  const [selectedProject, setSelectedProject] = useState(null);
  const [isPostModalVisible, setIsPostModalVisible] = useState(false);
  const [selectedVideo, setSelectedVideo] = useState(null);
-  const [menuVisible, setMenuVisible] = useState(false);
-  const [activePostId, setActivePostId] = useState(null);
+ const [menuVisible, setMenuVisible] = useState(false);
+ const [activePostId, setActivePostId] = useState(null);
+ const [likedPosts, setLikedPosts] = useState({});
+ const [commentsByPost, setCommentsByPost] = useState({});
+ const [isCommentsVisible, setIsCommentsVisible] = useState(false);
+ const [commentText, setCommentText] = useState('');
+ const [activeCommentPost, setActiveCommentPost] = useState(null); 
 
   // Function to handle deletion
   const deletePost = (id) => {
     setPosts(posts.filter(post => post.id !== id));
     setMenuVisible(false);
   };
+
+  // Function to toggle like button
+  const toggleLike = (id) => {
+  setLikedPosts(prev => ({
+    ...prev,
+    [id]: !prev[id],
+  }));
+};
+
+// Function to share post
+const sharePost = async (post) => {
+  try {
+    const deepLink = Linking.createURL(`post/${post.id}`);
+
+    await Share.share({
+      message:
+        `Check out this project on Collect.\n\n` +
+        `${post.description}\n\n` +
+        `Open in app:\n${deepLink}`
+    });
+  } catch (error) {
+    Alert.alert("Error", "Could not share this post.");
+  }
+};
+
+// Open correct post from shared link
+React.useEffect(() => {
+  const id = route?.params?.id;
+  if (!id) return;
+
+  const postToOpen = posts.find(p => p.id === id);
+  if (postToOpen) {
+    setSelectedProject(postToOpen);
+  } else {
+    Alert.alert("Post not found");
+  }
+}, [route?.params?.id, posts]);
+
+// Function to open comments modal
+const openComments = (post) => {
+  setActiveCommentPost(post);
+  setIsCommentsVisible(true);
+};
+
+// Functions to close comments modal
+const closeComments = () => {
+  setIsCommentsVisible(false);
+  setActiveCommentPost(null);
+  setCommentText('');
+};
+
+// Function to add comment on post
+const addComment = () => {
+  if (!activeCommentPost) return;
+
+  const text = commentText.trim();
+  if (!text) return;
+
+  const newComment = {
+    id: Date.now().toString(),
+    user: 'Current User',
+    text,
+    time: new Date().toLocaleString(),
+  };
+
+  setCommentsByPost(prev => {
+    const existing = prev[activeCommentPost.id] ?? [];
+    return {
+      ...prev,
+      [activeCommentPost.id]: [newComment, ...existing], // newest first
+    };
+  });
+
+  setCommentText('');
+};
+
 
  // Function to pick video from library=======================================================
  const pickVideoFromLibrary = async () => {
@@ -161,9 +247,19 @@ function Project_Showcase({navigation}) {
    />
  
    <View style={styles.cardFooter}>
-    <Ionicons name="heart-outline" size={24} color="black" />
-    <Ionicons name="share-social-outline" size={24} color="black" style={{ marginLeft: 15 }} />
-    <Ionicons name="chatbubble-outline" size={24} color="black" style={{ marginLeft: 15 }} />
+    
+    <TouchableOpacity onPress={() => toggleLike(item.id)}>
+      <Ionicons name={likedPosts[item.id] ? "heart" : "heart-outline"} size={24} color={likedPosts[item.id] ? "red" : "black"}/>
+    </TouchableOpacity>
+
+    <TouchableOpacity onPress={() => sharePost(item)}>
+      <Ionicons name="share-social-outline" size={24} color="black" style={{ marginLeft: 15 }}/>
+    </TouchableOpacity>
+
+   <TouchableOpacity onPress={() => openComments(item)}>
+      <Ionicons name="chatbubble-outline" size={24} color="black" style={{ marginLeft: 15 }}/>
+   </TouchableOpacity>
+
    </View>
   </TouchableOpacity>
  );
@@ -230,9 +326,9 @@ function Project_Showcase({navigation}) {
    <Modal visible={!!selectedProject} animationType="slide" transparent={true}>
     <View style={styles.modalOverlay}>
      <View style={styles.modalContent}>
-      <TouchableOpacity onPress={() => setSelectedProject(null)} style={styles.closeBtn}>
+     <TouchableOpacity onPress={() => { setSelectedProject(null); navigation.setParams({ id: undefined });}} style={styles.closeBtn}>
        <Ionicons name="close-circle" size={35} color="gray" />
-      </TouchableOpacity>
+     </TouchableOpacity>
      
       <ScrollView showsVerticalScrollIndicator={false}>
        <Video
@@ -360,6 +456,72 @@ function Project_Showcase({navigation}) {
           </View>
         </TouchableOpacity>
       </Modal>
+
+{/* Comments Modal ======================================================= */}
+      <Modal
+        visible={isCommentsVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={closeComments}
+      >
+      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+        <View style={styles.modalOverlay}>
+          <KeyboardAvoidingView
+            style={{ width: '100%' }}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            keyboardVerticalOffset={0}
+          >
+            <View style={styles.modalContent}>
+              {/* Header */}
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={{ fontSize: 20, fontWeight: 'bold' }}>Comments</Text>
+                <TouchableOpacity onPress={closeComments}>
+                  <Ionicons name="close-circle" size={30} color="gray" />
+                </TouchableOpacity>
+            </View>
+
+            {/* Comment List */}
+            <FlatList
+              data={commentsByPost[activeCommentPost?.id] ?? []}
+              keyExtractor={(item) => item.id}
+              keyboardShouldPersistTaps="handled"
+              ListEmptyComponent={
+                <Text style={{ marginTop: 20, color: '#666' }}>
+                  No comments yet.
+                </Text>
+              }
+              renderItem={({ item }) => (
+                <View style={{ paddingVertical: 12 }}>
+                  <Text style={{ fontWeight: 'bold' }}>{item.user}</Text>
+                  <Text style={{ color: '#333', marginTop: 4 }}>{item.text}</Text>
+                  <Text style={{ fontSize: 12, color: '#999', marginTop: 2 }}>{item.time}</Text>
+                </View>
+              )}
+            />
+
+            {/* Add Comment */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10 }}>
+              <TextInput
+               style={[styles.input, { flex: 1, marginRight: 10 }]}
+               placeholder="Write a comment..."
+               value={commentText}
+               onChangeText={setCommentText}
+               multiline
+              />
+              <TouchableOpacity
+                style={[styles.submitBtn, { marginTop: 0, paddingHorizontal: 15 }]}
+                onPress={addComment}
+                >
+                <Text style={styles.submitText}>Post</Text>
+              </TouchableOpacity>
+            </View>
+
+        </View>
+      </KeyboardAvoidingView>
+    </View>
+  </TouchableWithoutFeedback>
+</Modal>
+
    <StatusBar style="auto" />
   </SafeAreaView>
  );
@@ -420,9 +582,20 @@ function AboutUs({ navigation }) {
 // }
 
 export default function App() {
+
+  //linking for share function
+  const linking = {
+  prefixes: [Linking.createURL('/')],
+  config: {
+    screens: {
+      "Project Showcase": "post/:id",
+    },
+  },
+};
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <NavigationContainer>
+      <NavigationContainer linking={linking}>
         <drawer.Navigator 
           initialRouteName="Project Showcase"
           screenOptions={{
