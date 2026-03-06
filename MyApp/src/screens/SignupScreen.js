@@ -1,7 +1,9 @@
 import React, { useState } from "react";
-import { View, Text, TextInput, Pressable, StyleSheet, Alert, SafeAreaView, ImageBackground, Image } from "react-native";
+import { View, Text, TextInput, Pressable, StyleSheet, Alert, SafeAreaView, ImageBackground, Image, TouchableOpacity } from "react-native";
 import { createUserWithEmailAndPassword, updateProfile, sendEmailVerification, signOut } from "firebase/auth";
-import { auth } from "../../firebaseConfig";
+import { doc, setDoc, serverTimestamp } from "firebase/firestore";
+import { auth, db } from "../../firebaseConfig";
+
 
 
 const emailOk = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(email.trim());
@@ -12,17 +14,44 @@ export default function SignupScreen({ navigation }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [linkedin, setLinkedin] = useState("");
+  const [github, setGithub] = useState("");
+  const [bio, setBio] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showOptional, setShowOptional] = useState(false);
 
   const isEmailValid = emailOk(email);
   const isPasswordValid = passwordOk(password);
   const isNameValid = name.trim().length > 0;
   const canSubmit = isNameValid && isEmailValid && isPasswordValid && !loading;
 
+
   const onSignup = async () => {
     setLoading(true);
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, email.trim(), password);
+      const userCredential = await createUserWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
+      const userID = userCredential.user.uid;
+
+      const normalizeUrl = (s) => {
+        const t = (s || "").trim();
+        if (!t) return "";
+        return t.startsWith("http://") || t.startsWith("https://") ? t : `https://${t}`;
+    };
+
+      const cleanLinkedin = normalizeUrl(linkedin);
+      const cleanGithub = normalizeUrl(github);
+      const cleanBio = (bio || "").trim();
+
+      const profileData = {
+      name: name.trim(),
+      email: userCredential.user.email,
+      createdAt: serverTimestamp(),
+      ...(cleanLinkedin ? { linkedin: cleanLinkedin } : {}),
+      ...(cleanGithub ? { github: cleanGithub } : {}),
+      ...(cleanBio ? { bio: cleanBio } : {}),
+    };
+
+      await setDoc(doc(db, "users", userID), profileData);
       
       
       await updateProfile(userCredential.user, { displayName: name.trim() });
@@ -99,7 +128,42 @@ export default function SignupScreen({ navigation }) {
       {!isPasswordValid && password.length > 0 && (
         <Text style={styles.helperText}>{passwordHint}</Text>
       )}
+      <TouchableOpacity
+        style={styles.dropdownHeader}
+        onPress={() => setShowOptional((v) => !v)}
+        activeOpacity={0.8}
+      >
+        <Text style={styles.dropdownHeaderText}>Optional details</Text>
+        <Text style={styles.dropdownChevron}>{showOptional ? "▲" : "▼"}</Text>
+    </TouchableOpacity>
+      {showOptional && (
 
+     <View style={styles.optionalBox}>
+      <TextInput
+        style={[styles.input, styles.optionalInput]}
+        placeholder="LinkedIn URL (optional)"
+        autoCapitalize="none"
+        value={linkedin}
+        onChangeText={setLinkedin}
+      />
+
+      <TextInput
+        style={[styles.input, styles.optionalInput]}
+        placeholder="GitHub URL (optional)"
+        autoCapitalize="none"
+        value={github}
+        onChangeText={setGithub}
+      />
+
+      <TextInput
+        style={[styles.input, styles.optionalInput, { height: 90 }]}
+        placeholder="Short bio (optional)"
+        multiline
+        value={bio}
+        onChangeText={setBio}
+      />
+      </View>
+ )}
       <Pressable
         style={[styles.primaryButton, !canSubmit && styles.primaryButtonDisabled]}
         onPress={onSignup}
@@ -191,7 +255,7 @@ const styles = StyleSheet.create({
 
   helperText: {
     marginTop: 10,
-    color: "black",
+    color: "rgba(255,255,255,0.75)",
     fontSize: 12,
     lineHeight: 16,
   },
@@ -224,4 +288,14 @@ const styles = StyleSheet.create({
   height: 60,
   marginBottom: 8,
 },
+optionalBox: {
+  marginTop: 12,
+},
+
+optionalInput: {
+  marginBottom: 12,          // spacing between boxes
+  color: "#fff",             // ensures typed text is white
+},
+
+
 });
