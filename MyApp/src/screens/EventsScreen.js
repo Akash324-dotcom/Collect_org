@@ -1,136 +1,263 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  Image,
   View, 
   Text, 
   ScrollView, 
-  StyleSheet, 
-  SafeAreaView, 
+  StyleSheet,
   ActivityIndicator, 
   TouchableOpacity,
-  Dimensions,
-  Linking
+  Linking, 
+  Platform
 } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import LottieView from 'lottie-react-native';
+import Svg, { Path, Rect } from 'react-native-svg';
+import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from "../../App"; 
 
-const { width } = Dimensions.get('window');
+const InteractiveCard = ({ children, hoverTheme, style, isAppDark, onPress }) => {
+  const [isHovered, setIsHovered] = useState(false);
 
+  const getBackground = () => {
+    if (!isHovered) return isAppDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.03)'; 
+    if (hoverTheme === 'green') return '#40A871';
+    if (hoverTheme === 'black') return '#000000';
+    if (hoverTheme === 'white') return '#FFFFFF';
+    return '#444';
+  };
 
-const GEONAMES_USERNAME = 'msajan'; 
-const HALIFAX_LAT = '44.6488'; 
-const HALIFAX_LNG = '-63.51171'; 
+  const getBorder = () => {
+    if (!isHovered) return isAppDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.1)';
+    return '#6366f1';
+  };
+
+  return (
+    <TouchableOpacity
+      activeOpacity={onPress ? 0.8 : 1}
+      onPress={onPress}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      style={[
+        style,
+        {
+          backgroundColor: getBackground(),
+          borderColor: getBorder(),
+          transform: isHovered ? [{ scale: 1.03 }] : [{ scale: 1 }],
+          ...(Platform.OS === 'web' && { 
+            transition: 'all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)',
+            cursor: onPress ? 'pointer' : 'default' 
+          }),
+        }
+      ]}
+    >
+      {typeof children === 'function' ? children(isHovered) : children}
+    </TouchableOpacity>
+  );
+};
 
 const EventsScreen = ({ navigation }) => {
+  const { colors, isDarkMode, toggleTheme } = useTheme();
   const [weather, setWeather] = useState(null);
   const [loading, setLoading] = useState(true);
+  
+  // LUMA STATE
+  const [nextEvent, setNextEvent] = useState({ title: 'Upcoming...', date: 'Checking dates' });
+
+  const GEONAMES_USERNAME = 'msajan'; 
+  const HALIFAX_LAT = '44.6488'; 
+  const HALIFAX_LNG = '-63.51171'; 
+  const LUMA_ICS_URL = 'https://api2.luma.com/ics/get?entity=calendar&id=cal-VLkFm9DKIHxx0HF';
+
+  const formatIcsDate = (icsDate) => {
+    if (!icsDate) return "Date TBD";
+    try {
+      const year = icsDate.substring(0, 4);
+      const month = parseInt(icsDate.substring(4, 6)) - 1;
+      const day = icsDate.substring(6, 8);
+      const hour = icsDate.substring(9, 11);
+      const min = icsDate.substring(11, 13);
+      
+      const dateObj = new Date(Date.UTC(year, month, day, hour, min));
+      
+      return dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + 
+             ' • ' + 
+             dateObj.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+    } catch (e) {
+      return "Coming Soon";
+    }
+  };
 
   useEffect(() => {
-    const url = `http://api.geonames.org/findNearByWeatherJSON?lat=${HALIFAX_LAT}&lng=${HALIFAX_LNG}&username=${GEONAMES_USERNAME}`;
-
-    fetch(url)
+    fetch(`http://api.geonames.org/findNearByWeatherJSON?lat=${HALIFAX_LAT}&lng=${HALIFAX_LNG}&username=${GEONAMES_USERNAME}`)
       .then((res) => res.json())
       .then((data) => {
-        if (data.weatherObservation) {
-          setWeather(data.weatherObservation);
-        }
+        if (data.weatherObservation) setWeather(data.weatherObservation);
         setLoading(false);
       })
-      .catch((err) => {
-        console.error("GeoNames Error:", err);
-        setLoading(false);
+      .catch(() => setLoading(false));
+
+    fetch(LUMA_ICS_URL)
+      .then(res => res.text())
+      .then(text => {
+        // Split into individual event blocks
+        const events = text.split('BEGIN:VEVENT').slice(1); 
+        const now = new Date();
+        
+        const futureEvents = events.map(block => {
+          const summary = block.match(/SUMMARY:(.*)/)?.[1]?.trim() || "Next Event";
+          const dtStart = block.match(/DTSTART:(.*)/)?.[1]?.trim() || "";
+          
+          // Parse the date to check if it's in the future
+          const year = dtStart.substring(0, 4);
+          const month = parseInt(dtStart.substring(4, 6)) - 1;
+          const day = dtStart.substring(6, 8);
+          const hour = dtStart.substring(9, 11);
+          const dateObj = new Date(Date.UTC(year, month, day, hour));
+          
+          return { title: summary, dateObj, dtStart };
+        }).filter(e => e.dateObj > now) // Only future events
+          .sort((a, b) => a.dateObj - b.dateObj); // Closest first
+
+        if (futureEvents.length > 0) {
+          setNextEvent({
+            title: futureEvents[0].title,
+            date: formatIcsDate(futureEvents[0].dtStart)
+          });
+        } else {
+          setNextEvent({ title: "No Upcoming Events", date: "Check back later" });
+        }
       });
-  }, []);
+    }, []);
 
-  const handleJoinPress = () => {
-    Linking.openURL('https://luma.com/CollectHalifax');
+  const weatherTheme = {
+    colors: isDarkMode ? ['#0f0f0f', '#1a1a1a'] : ['#f0f0f0', '#e0e0e0'],
+    animation: require('../../assets/clouds.json'), 
   };
+
+  const handleLinking = (url) => {
+    Linking.canOpenURL(url).then(supported => {
+      if (supported) {
+        Linking.openURL(url);
+      } else {
+        alert("Can't open the URL");
+      }
+    });
+  };
+
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.openDrawer()}>
-          <Text style={styles.menuIcon}>≡</Text>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      {/* HEADER */}
+      <View style={[styles.header, { borderBottomColor: colors.border }]}>
+        <TouchableOpacity onPress={() => navigation?.openDrawer()}>
+          <View style={styles.menuIconContainer}>
+            <View style={[styles.menuBar, {backgroundColor: colors.text}]} />
+            <View style={[styles.menuBar, {width: 15, alignSelf: 'flex-end', backgroundColor: colors.text}]} />
+          </View>
         </TouchableOpacity>
-        
-        <Text style={styles.headerTitle}>Events</Text>
-        <View style={{ width: 32 }} /> 
+
+        <View style={styles.logoContainer}>
+          <Svg width="120" height="40" viewBox="0 0 550 130">
+            <Path fill={colors.text} d="M8.4,71.43c0-24.46,19.43-43.37,44.15-43.37,15.66,0,29.05,7.21,36.68,19.58.87,1.42.42,3.28-.99,4.15l-5.11,3.14c-1.66,1.02-3.86.33-4.59-1.47-3.66-9.04-12.37-16.12-27.04-16.12-16.91,0-29.31,13.17-29.31,34.1s10.38,34.23,30.44,34.23c14.72,0,22.51-7.61,25.6-15.63.72-1.87,2.93-2.65,4.64-1.6l5.02,3.08c1.42.87,1.87,2.73,1,4.14-7.29,11.76-21.13,19.15-36.25,19.15-25.33,0-44.24-19.08-44.24-43.37Z" />
+            <Path fill={colors.text} d="M87.23,71.58c0-24.37,18.91-43.37,44.24-43.37s44.24,19,44.24,43.37-18.91,43.37-44.24,43.37-44.24-19-44.24-43.37ZM131.47,102.8c17.68,0,25.45-16.78,25.45-31.22s-6.16-31.22-25.45-31.22c-18.22,0-25.45,16.78-25.45,31.22s7.43,31.22,25.45,31.22Z" />
+            <Path fill={colors.text} d="M368.92,28.22c16.4,0,29.79,6.62,37.36,18.81.94,1.52.49,3.52-1,4.51l-16.2,10.8c-1.92,1.28-4.51.37-5.26-1.81-1.94-5.73-6.05-10.42-14.31-10.42-11.63,0-14.66,12.38-14.66,21.4,0,9.8,2.6,21.57,15.01,21.57,8.31,0,11.88-5.49,13.54-10.71.72-2.26,3.4-3.19,5.34-1.83l16.36,11.46c1.84,1.29,2.31,3.85,1.01,5.68-7.5,10.58-20.72,17.19-37.12,17.19-26.71,0-45.62-18.74-45.62-43.37s18.65-43.28,45.54-43.28Z" />
+            <Path fill={colors.text} d="M409.58,29.87V13.77c0-1.45,1.17-2.62,2.62-2.62h26.08c1.45,0,2.62,1.17,2.62,2.62v17.85c0,2.72,2.21,4.93,4.93,4.93h17.31c1.32,0,2.4,1.07,2.4,2.4v21.4c0,1.32-1.07,2.4-2.4,2.4h-21.02v12.84c0,8.33,4.16,11.02,10.58,11.02,3.7,0,7.45-.59,10.82-1.57,1.89-.55,3.81.79,3.94,2.76l1.33,19.82c.09,1.31-.67,2.53-1.87,3.05-5.06,2.19-13.64,4.22-22.1,4.22-19.86,0-35.13-8.85-35.13-33.74v-25.07l-.09-26.19Z" />
+            <Path fill="#6366f1" d="M481.92,93.62c6.07,0,10.67,4.77,10.67,10.67s-4.6,10.58-10.67,10.58-10.58-4.68-10.58-10.58,4.51-10.67,10.58-10.67Z" />
+            <Path fill={colors.text} d="M278.22,28.13c20.47,0,41.63,12.84,41.63,40.68,0,1.97-.11,4.06-.33,6.2-.2,2-1.9,3.51-3.91,3.51h-52.74c0,8.51,5.71,19.23,18.39,19.23,8.98,0,14.63-7.27,17.4-13.19.69-1.48,2.6-1.9,3.83-.82l14.77,12.99c-6.33,10.06-19.43,18.13-36.34,18.13-26.46,0-44.76-18.04-44.76-43.37s17-43.37,42.07-43.37ZM266.16,61.29h25.12c1.88,0,3.32-1.69,2.99-3.55-1.02-5.74-4.67-14.06-15.27-14.06-11.47,0-14.93,8.4-15.84,14.11-.29,1.84,1.14,3.5,3,3.5Z" />
+            <Rect fill={colors.text} x="179.88" y="13.52" width="22.2" height="99.61" rx="3.55" />
+            <Rect fill={colors.text} x="210.03" y="13.52" width="22.2" height="99.61" rx="3.55" />
+          </Svg>
+        </View>
+
+        <TouchableOpacity onPress={toggleTheme}>
+          <Ionicons name={isDarkMode ? "sunny" : "moon"} size={26} color={colors.primary} />
+        </TouchableOpacity>
       </View>
+
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <View style={styles.highlightBox}>
-          <Text style={styles.eyebrow}>NEXT EVENT</Text>
-          <Text style={styles.highlightTitle}>Collect Demo Day</Text>
-          <Text style={styles.highlightDetails}>March 15 • 6:00 PM @ Volta</Text>
-          <TouchableOpacity style={styles.miniButton}>
-            <Text style={styles.miniButtonText}>Set Reminder</Text>
-          </TouchableOpacity>
-        </View>
-
         
-        <View style={styles.weatherBox}>
-          <Text style={styles.weatherLabel}>HALIFAX WEATHER — {weather?.stationName || 'STATION'}</Text>
-          {loading ? (
-            <ActivityIndicator color="#fff" />
-          ) : weather ? (
-            <View style={styles.weatherRow}>
-              <View>
-                <Text style={styles.temp}>{weather.temperature}°C</Text>
-                <Text style={styles.condition}>{weather.clouds || "Clear Skies"}</Text>
-              </View>
-              <View style={styles.weatherStats}>
-                <Text style={styles.statText}>Humidity: {weather.humidity}%</Text>
-                <Text style={styles.statText}>Wind: {weather.windSpeed} knots</Text>
-              </View>
-            </View>
-          ) : (
-            <Text style={styles.condition}>Weather data unavailable</Text>
-          )}
-        </View>
-
-        
-        <View style={styles.aboutSection}>
-          <Text style={styles.sectionEyebrow}>ABOUT COLLECT</Text>
-          <Text style={styles.mainTitle}>Work on what you want, not what you should.</Text>
+        {/* HERO WEATHER SECTION */}
+        <View style={[styles.heroContainer, { borderColor: colors.border }]}>
+          <LinearGradient colors={weatherTheme.colors} style={StyleSheet.absoluteFill} />
           
-          
-          <View style={styles.imagePlaceholder}>
-            <Image  source={require('../../assets/group.png')} style={{ width: '100%', height: '100%', borderRadius: 8 }} resizeMode="cover"/>
+          <View style={styles.lottieWrapper}>
+            <LottieView
+              source={weatherTheme.animation}
+              autoPlay
+              loop
+              style={styles.backgroundLottie}
+              resizeMode="cover"
+            />
           </View>
 
-          <Text style={styles.description}>
-            A community of creators in Halifax, NS. Like-minded individuals who come 
-            together to collaborate, create, and share their passions. 
-          </Text>
-          <Text style={styles.subDescription}>
-             No homework, no work - just pure passion and creativity. 
-          </Text>
-          
-          
-        </View>
-          <View style={styles.infoCard}>
-          <Text style={styles.cardTitle}>What We Do?</Text>
-          <Text style={styles.cardBody}>
-            Weekly meetups, workshops, and buildathons
-            Our events are designed to foster creativity and collaboration. Our sessions are a space for participants to work on personal projects, collaborate with others, or simply enjoy the creative atmosphere.
-           
-          </Text>
-        </View>
-        
-        <View style={styles.infoCard}>
-          <Text style={styles.cardTitle}>Who Can Come?</Text>
-          <Text style={styles.cardBody}>
-            Whether you're an artist, designer, developer, writer, or simply someone 
-            who enjoys creative spaces, you're welcome to join us. Our community 
-            thrives on diversity and the exchange of ideas.
-          </Text>
+          <View style={styles.cardsRow}>
+            {/* DYNAMIC NEXT EVENT CARD */}
+            <InteractiveCard 
+              hoverTheme="green" 
+              isAppDark={isDarkMode} 
+              style={styles.squareCard}
+              onPress={() => handleLinking('https://luma.com/CollectHalifax')}
+            >
+              {(isHovered) => (
+                <View style={styles.cardInternal}>
+                  <Text style={[styles.eyebrow, isHovered && {color: '#fff'}]}>NEXT EVENT</Text>
+                  <Text 
+                    numberOfLines={2}
+                    style={[styles.cardTitle, {color: isDarkMode || isHovered ? '#fff' : '#000'}]}
+                  >
+                    {nextEvent.title}
+                  </Text>
+                  <Text style={[styles.cardSub, {color: isDarkMode || isHovered ? '#fff' : '#515050', opacity: 0.7}]}>
+                    {nextEvent.date}
+                  </Text>
+                </View>
+              )}
+            </InteractiveCard>
+
+            <InteractiveCard hoverTheme="black" isAppDark={isDarkMode} style={styles.squareCard}>
+              {(isHovered) => (
+                <View style={[styles.cardInternal, {alignItems: 'center'}]}>
+                  <Text style={[styles.eyebrow, isHovered && {color: '#40A871'}]}>HALIFAX LIVE</Text>
+                  {loading ? (
+                    <ActivityIndicator color="#40A871" style={{marginTop: 10}} />
+                  ) : (
+                    <>
+                      <Text style={[styles.tempText, {color: isDarkMode || isHovered ? '#fff' : '#000'}]}>
+                        {Math.round(weather?.temperature || 0)}°
+                      </Text>
+                      <Text style={[styles.conditionText, isHovered && {color: '#40A871'}]}>
+                        {weather?.clouds || "Clear"}
+                      </Text>
+                    </>
+                  )}
+                </View>
+              )}
+            </InteractiveCard>
+          </View>
         </View>
 
-        
-        <TouchableOpacity style={styles.primaryButton} onPress={handleJoinPress}>
-          <Text style={styles.buttonText}>Join The Movement</Text>
-        </TouchableOpacity>
+        {/* JOIN THE MOVEMENT CARD */}
+        <InteractiveCard 
+          hoverTheme="white" 
+          isAppDark={isDarkMode} 
+          style={[styles.wideCard, {backgroundColor: colors.card, borderColor: colors.border}]} 
+          onPress={() => handleLinking('https://luma.com/CollectHalifax')}
+        >
+          {(isHovered) => (
+            <View style={styles.wideCardContent}>
+              <View style={{ flex: 1, paddingRight: 10 }}>
+                <Text style={[styles.wideTitle, {color: isDarkMode && !isHovered ? '#fff' : '#000'}]}>Join the Movement</Text>
+                <Text style={[styles.wideSub, {color: isDarkMode && !isHovered ? '#666' : '#333'}]}>A community of creators in Halifax.</Text>
+              </View>
+              <View style={[styles.circleBtn, {backgroundColor: isDarkMode && !isHovered ? '#fff' : '#000'}]}>
+                <Text style={{color: isDarkMode && !isHovered ? '#000' : '#fff', fontWeight: 'bold'}}>→</Text>
+              </View>
+            </View>
+          )}
+        </InteractiveCard>
 
-        
         <View style={styles.footer}>
-          <Text style={styles.footerText}>© 2026 COLLECT HALIFAX</Text>
-          <Text style={styles.footerSub}>A Socratica Node ⁂</Text>
+            <Text style={[styles.footerText, {color: colors.subtext}]}>© 2026 COLLECT HALIFAX</Text>
         </View>
 
       </ScrollView>
@@ -139,199 +266,70 @@ const EventsScreen = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#000',
-  },
+  container: { flex: 1 },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    padding: 30,
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: '#222', 
-    backgroundColor: '#000',   
+    borderBottomWidth: 0,
   },
-  menuIcon: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#fff', 
+  menuIconContainer: { gap: 6 },
+  menuBar: { width: 25, height: 2, borderRadius: 2 },
+  scrollContent: { paddingHorizontal: 20 },
+  heroContainer: {
+    height: 320,
+    borderRadius: 32,
+    overflow: 'hidden',
+    position: 'relative',
+    borderWidth: 1,
   },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#fff', 
+  lottieWrapper: {
+    ...StyleSheet.absoluteFillObject,
+    opacity: 0.4,
   },
-  scrollContent: {
-    padding: 24,
+  backgroundLottie: { width: '100%', height: '100%' },
+  cardsRow: {
+    flex: 1,
+    flexDirection: 'row',
+    padding: 20,
+    gap: 15,
+    zIndex: 10,
+    alignItems: 'center'
   },
-  
-  highlightBox: {
-    backgroundColor: '#40A871',
-    padding: 24,
-    borderRadius: 16,
-    marginBottom: 16,
-  },
-  eyebrow: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 1.5,
-    marginBottom: 8,
-  },
-  highlightTitle: {
-    color: '#000',
-    fontSize: 26,
-    fontWeight: '900',
-  },
-  highlightDetails: {
-    color: '#ffffff',
-    fontSize: 16,
-    marginTop: 6,
-    fontWeight: '500',
-  },
-  miniButton: {
-    marginTop: 16,
-    alignSelf: 'flex-start',
-    borderBottomWidth: 1,
-    borderBottomColor: '#000',
-  },
-  miniButtonText: {
-    color: '#000',
-    fontWeight: '700',
-    fontSize: 14,
-  },
- 
-  weatherBox: {
-    backgroundColor: '#9D8D89',
-    borderRadius: 16,
+  squareCard: {
+    flex: 1,
+    height: 200,
+    borderRadius: 24,
     padding: 20,
     borderWidth: 1,
-    borderColor: '#222',
-    marginBottom: 40,
+    justifyContent: 'center',
   },
-  weatherLabel: {
-    color: '#444',
-    fontSize: 10,
-    fontWeight: '800',
-    marginBottom: 12,
+  wideCard: {
+    marginTop: 20,
+    borderRadius: 24,
+    padding: 30,
+    borderWidth: 1,
   },
-  weatherRow: {
+  wideCardContent: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'center'
   },
-  temp: {
-    color: '#fff',
-    fontSize: 42,
-    fontWeight: '700',
+  cardInternal: { flex: 1, justifyContent: 'center' },
+  eyebrow: { color: '#40A871', fontSize: 10, fontWeight: '800', letterSpacing: 1.5 },
+  cardTitle: { fontSize: 22, fontWeight: '900', marginTop: 8 },
+  cardSub: { fontSize: 13, marginTop: 4 },
+  tempText: { fontSize: 52, fontWeight: '200', marginVertical: 2 },
+  conditionText: { color: '#888', fontSize: 10, fontWeight: '800', textTransform: 'uppercase' },
+  wideTitle: { fontSize: 20, fontWeight: '800' },
+  wideSub: { fontSize: 14, marginTop: 4 },
+  circleBtn: { 
+    width: 45, height: 45, borderRadius: 25, 
+    justifyContent: 'center', alignItems: 'center' 
   },
-  condition: {
-    color: '#aaa',
-    fontSize: 16,
-    textTransform: 'capitalize',
-  },
-  weatherStats: {
-    alignItems: 'flex-end',
-  },
-  statText: {
-    color: '#555',
-    fontSize: 12,
-  },
-  
-  aboutSection: {
-    marginBottom: 40,
-  },
-  sectionEyebrow: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '700',
-    letterSpacing: 2,
-    marginBottom: 12,
-    opacity: 0.6,
-  },
-  mainTitle: {
-    color: '#fff',
-    fontSize: 32,
-    fontWeight: '800',
-    lineHeight: 38,
-    marginBottom: 24,
-  },
-  imagePlaceholder: {
-    width: '100%',
-    height: 200,
-    backgroundColor: '#1a1a1a',
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  placeholderText: {
-    color: '#333',
-    fontWeight: '600',
-  },
-  description: {
-    color: '#eee',
-    fontSize: 18,
-    lineHeight: 28,
-    marginBottom: 16,
-  },
-  subDescription: {
-    color: '#888',
-    fontSize: 16,
-    lineHeight: 24,
-  },
-  
-  infoCard: {
-    backgroundColor: '#0a0a0a',
-    borderLeftWidth: 2,
-    borderLeftColor: '#fff',
-    padding: 20,
-    marginBottom: 32,
-  },
-  cardTitle: {
-    color: '#fff',
-    fontSize: 20,
-    fontWeight: '700',
-    marginBottom: 10,
-  },
-  cardBody: {
-    color: '#ccc',
-    fontSize: 15,
-    lineHeight: 22,
-  },
-  
-  primaryButton: {
-    backgroundColor: '#fff',
-    height: 60,
-    borderRadius: 30,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginVertical: 20,
-  },
-  buttonText: {
-    color: '#000',
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  
-  footer: {
-    marginTop: 40,
-    paddingBottom: 40,
-    alignItems: 'center',
-  },
-  footerText: {
-    color: '#333',
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 1,
-  },
-  footerSub: {
-    color: '#222',
-    fontSize: 10,
-    marginTop: 4,
-  }
+  footer: { marginTop: 40, paddingBottom: 40, alignItems: 'center' },
+  footerText: { fontSize: 10, fontWeight: '700', letterSpacing: 1 }
 });
 
 export default EventsScreen;
