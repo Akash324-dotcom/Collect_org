@@ -16,11 +16,11 @@ export default function WelcomeScreen({ navigation }) {
 
   useEffect(() => {
     opacity.value = withSequence(
-      withTiming(1, { duration: 400 }),
-      withTiming(0.45, { duration: 120 }),
-      withTiming(1, { duration: 160 }),
-      withTiming(0.7, { duration: 120 }),
-      withTiming(1, { duration: 200 })
+      withTiming(1, { duration: 450 }),
+      withTiming(0.45, { duration: 280 }),
+      withTiming(1, { duration: 300 }),
+      withTiming(0.7, { duration: 280 }),
+      withTiming(1, { duration: 300 })
     );
 
     scaleY.value = withSequence(
@@ -53,7 +53,7 @@ export default function WelcomeScreen({ navigation }) {
         style={StyleSheet.absoluteFill}
         resizeMode="cover"
       >
-        {/* Flicker overlay (adjust top/left/width/height to match screen) */}
+        {}
         <Animated.View style={[styles.screenOverlay, screenStyle]} pointerEvents="none">
           <Animated.View style={[styles.glow, glowStyle]} />
         </Animated.View>

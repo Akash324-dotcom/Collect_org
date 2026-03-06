@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, Text, TextInput, Pressable, StyleSheet, Alert } from "react-native";
+import { View, Text, TextInput, Pressable, StyleSheet, Alert, SafeAreaView, Image, ImageBackground } from "react-native";
 import { signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { auth } from "../../firebaseConfig";
 
@@ -7,6 +7,8 @@ export default function LoginScreen({ navigation }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const canSubmit = email.trim().length > 0 && password.length > 0 && !loading;
 
   const onLogin = async () => {
     if (!email || !password) return Alert.alert("Error", "Fill in all fields.");
@@ -29,40 +31,146 @@ export default function LoginScreen({ navigation }) {
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Welcome back</Text>
-      <TextInput 
-        style={styles.input} 
-        placeholder="Email" 
-        autoCapitalize="none" 
-        value={email} 
-        onChangeText={setEmail} 
-      />
-      <TextInput 
-        style={styles.input} 
-        placeholder="Password" 
-        secureTextEntry 
-        value={password} 
-        onChangeText={setPassword} 
-      />
-      <Pressable style={styles.button} onPress={onLogin} disabled={loading}>
-        <Text style={styles.buttonText}>{loading ? "Logging in..." : "Login"}</Text>
-      </Pressable>
-      <Pressable onPress={() => navigation.navigate("Signup")}>
-        <Text style={styles.link}>No account? Sign up</Text>
-      </Pressable>
-    </View>
+    <SafeAreaView style={styles.container}>
+      <ImageBackground 
+      source={require("../../assets/Texture_Bg-1.jpg")}
+      style={StyleSheet.absoluteFill}
+      resizeMode="cover"
+      >
+        <View style={styles.bgOverlay}></View>
+        <View style={styles.inner}>
+          <View style={styles.header}>
+            <Image
+            source={require("../../assets/250-Black.png")}
+            style={styles.logo}
+            resizeMode="contain"/>
+            <Text style={styles.tagline}>Log in to continue building with the community</Text>
+                      </View>
+
+          <View style={styles.card}>
+            <Text style={styles.label}>Email</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="you@example.com"
+              placeholderTextColor="rgba(255,255,255,0.55)"
+              autoCapitalize="none"
+              keyboardType="email-address"
+              value={email}
+              onChangeText={setEmail}
+            />
+
+            <Text style={styles.label}>Password</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="••••••••"
+              placeholderTextColor="rgba(255,255,255,0.55)"
+              secureTextEntry
+              value={password}
+              onChangeText={setPassword}
+            />
+
+            <Pressable
+              style={[styles.primaryButton, !canSubmit && styles.primaryButtonDisabled]}
+              onPress={onLogin}
+              disabled={!canSubmit}
+            >
+              <Text style={styles.primaryButtonText}>{loading ? "Logging In..." : "Log In"}</Text>
+            </Pressable>
+
+            <Pressable onPress={() => navigation.navigate("Signup")} style={{ marginTop: 14 }}>
+              <Text style={styles.link}>Don’t have an account? Sign up</Text>
+            </Pressable>
+          </View>
+        </View>
+        
+      </ImageBackground>
+    </SafeAreaView>
   );
 }
 
+
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24, justifyContent: "center" },
-  title: { fontSize: 28, fontWeight: "700", marginBottom: 18 },
-  input: {
-    borderWidth: 1, borderColor: "#ddd", borderRadius: 10,
-    paddingHorizontal: 14, paddingVertical: 12, marginBottom: 12,
+  container: {
+    flex: 1,
+    backgroundColor: "#0B0F19",
   },
-  button: { backgroundColor: "#2e6ef7", paddingVertical: 12, borderRadius: 10, alignItems: "center" },
-  buttonText: { color: "white", fontWeight: "700", fontSize: 16 },
-  link: { marginTop: 14, color: "#2e6ef7", fontWeight: "600" },
+
+  bgOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.55)",
+  },
+
+  inner: {
+    flex: 1,
+    justifyContent: "center",
+    paddingHorizontal: 22,
+  },
+
+  header: {
+    alignItems: "center",
+    marginBottom: 18,
+  },
+
+  tagline: {
+    marginTop: 6,
+    fontSize: 14,
+    color: "rgba(255,255,255,0.75)",
+    textAlign: "center",
+  },
+
+  card: {
+    backgroundColor: "#aaaaaa",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.12)",
+    borderRadius: 18,
+    padding: 16,
+  },
+
+  label: {
+    color: "rgba(255,255,255,0.75)",
+    fontSize: 13,
+    marginBottom: 6,
+    marginTop: 10,
+  },
+
+  input: {
+    backgroundColor: "rgba(255,255,255,0.10)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.14)",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 16,
+    color: "#fff",
+  },
+
+  primaryButton: {
+    backgroundColor: "#00FF71",
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: "center",
+    marginTop: 16,
+  },
+
+  primaryButtonDisabled: {
+    opacity: 0.55,
+  },
+
+  primaryButtonText: {
+    color: "black",
+    fontSize: 16,
+    fontWeight: "800",
+  },
+
+  link: {
+    textAlign: "center",
+    color: "rgba(255,255,255,0.9)",
+    fontWeight: "700",
+  },
+
+  logo: {
+    width: 180,
+    height: 60,
+    marginBottom: 8,
+  },
 });
