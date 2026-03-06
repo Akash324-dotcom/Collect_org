@@ -1,5 +1,13 @@
 import React, { useEffect } from "react";
-import { SafeAreaView, ImageBackground, View, Text, TouchableOpacity, StyleSheet } from "react-native";
+import {
+  SafeAreaView,
+  ImageBackground,
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  Pressable,
+} from "react-native";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -14,7 +22,11 @@ export default function WelcomeScreen({ navigation }) {
   const scaleY = useSharedValue(0.6);
   const glow = useSharedValue(0);
 
-  useEffect(() => {
+  const runFlickerAnimation = () => {
+    opacity.value = 0;
+    scaleY.value = 0.6;
+    glow.value = 0;
+
     opacity.value = withSequence(
       withTiming(1, { duration: 450 }),
       withTiming(0.45, { duration: 280 }),
@@ -35,6 +47,10 @@ export default function WelcomeScreen({ navigation }) {
         withTiming(0, { duration: 600 })
       )
     );
+  };
+
+  useEffect(() => {
+    runFlickerAnimation();
   }, []);
 
   const screenStyle = useAnimatedStyle(() => ({
@@ -53,38 +69,37 @@ export default function WelcomeScreen({ navigation }) {
         style={StyleSheet.absoluteFill}
         resizeMode="cover"
       >
-        {}
-        <Animated.View style={[styles.screenOverlay, screenStyle]} pointerEvents="none">
-          <Animated.View style={[styles.glow, glowStyle]} />
-        </Animated.View>
+        {/* Tappable monitor area */}
+        <Pressable style={styles.monitorTapArea} onPress={runFlickerAnimation}>
+          <Animated.View style={[styles.screenOverlay, screenStyle]} pointerEvents="none">
+            <Animated.View style={[styles.glow, glowStyle]} />
+          </Animated.View>
+        </Pressable>
 
-        {/* Your UI */}
         <View style={styles.overlay}>
-  {/* TOP TEXT */}
-  <View style={styles.topSection}>
-    <Text style={styles.title}>Welcome to Collect</Text>
-    <Text style={styles.subtitle}>
-      Share projects, discover creators, and join the community.
-    </Text>
-  </View>
+          <View style={styles.topSection}>
+            <Text style={styles.title}>Welcome to Collect</Text>
+            <Text style={styles.subtitle}>
+              Share projects, discover creators, and join the community.
+            </Text>
+          </View>
 
-  {/* BOTTOM BUTTONS */}
-  <View style={styles.bottomSection}>
-    <TouchableOpacity
-      style={styles.primaryButton}
-      onPress={() => navigation.navigate("Signup")}
-    >
-      <Text style={styles.primaryText}>Sign Up</Text>
-    </TouchableOpacity>
+          <View style={styles.bottomSection}>
+            <TouchableOpacity
+              style={styles.primaryButton}
+              onPress={() => navigation.navigate("Signup")}
+            >
+              <Text style={styles.primaryText}>Sign Up</Text>
+            </TouchableOpacity>
 
-    <TouchableOpacity
-      style={styles.secondaryButton}
-      onPress={() => navigation.navigate("Login")}
-    >
-      <Text style={styles.secondaryText}>Log In</Text>
-    </TouchableOpacity>
-  </View>
-</View>
+            <TouchableOpacity
+              style={styles.secondaryButton}
+              onPress={() => navigation.navigate("Login")}
+            >
+              <Text style={styles.secondaryText}>Log In</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       </ImageBackground>
     </SafeAreaView>
   );
@@ -101,32 +116,30 @@ const styles = StyleSheet.create({
     paddingBottom: 70,
     justifyContent: "space-between",
   },
-  content: { paddingHorizontal: 30, alignItems: "center" },
 
-  title: { 
-    color: "#fff", fontSize: 34, fontWeight: "800", marginBottom: 30 
-},
-topSection: {
-  alignItems: "center",
-},
+  topSection: {
+    alignItems: "center",
+  },
 
-bottomSection: {
-  width: "100%",
-},
-title: {
-  color: "#fff",
-  fontSize: 34,
-  fontWeight: "800",
-  textAlign: "center",
-  marginBottom: 10,
-},
+  bottomSection: {
+    width: "100%",
+  },
 
-subtitle: {
-  color: "#eee",
-  fontSize: 16,
-  textAlign: "center",
-  lineHeight: 22,
-},
+  title: {
+    color: "#fff",
+    fontSize: 34,
+    fontWeight: "800",
+    textAlign: "center",
+    marginBottom: 10,
+  },
+
+  subtitle: {
+    color: "#eee",
+    fontSize: 16,
+    textAlign: "center",
+    lineHeight: 22,
+  },
+
   primaryButton: {
     width: "100%",
     backgroundColor: "#00FF71",
@@ -135,6 +148,7 @@ subtitle: {
     alignItems: "center",
     marginBottom: 12,
   },
+
   primaryText: { color: "black", fontSize: 16, fontWeight: "800" },
 
   secondaryButton: {
@@ -145,20 +159,26 @@ subtitle: {
     borderRadius: 12,
     alignItems: "center",
   },
+
   secondaryText: { color: "white", fontSize: 16, fontWeight: "700" },
 
-  screenOverlay: {
+  monitorTapArea: {
     position: "absolute",
-    zIndex: 10,         
-    elevation: 10,
     top: "34%",
     left: "25%",
     width: "50%",
     height: "18%",
+    zIndex: 10,
+  },
+
+  screenOverlay: {
+    width: "100%",
+    height: "95%",
     borderRadius: 10,
     backgroundColor: "rgba(140,255,190,0.10)",
     overflow: "hidden",
   },
+
   glow: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: "rgba(140,255,190,1)",
