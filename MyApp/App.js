@@ -34,6 +34,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import ProfileScreen from "./src/screens/ProfileScreen"
 import SignupScreen from "./src/screens/SignupScreen";
 import LoginScreen from "./src/screens/LoginScreen";
+import WelcomeScreen from "./src/screens/WelcomeScreen";
 
 
 const Stack = createNativeStackNavigator();
@@ -516,8 +517,9 @@ export default function App() {
   <GestureHandlerRootView style={{ flex: 1 }}>
     <ThemeProvider>
       <NavigationContainer>
-        <Stack.Navigator initialRouteName="Signup" screenOptions={{ headerShown: false }}>
+        <Stack.Navigator initialRouteName="Welcome" screenOptions={{ headerShown: false }}>
           {/* Auth screens first */}
+          <Stack.Screen name="Welcome" component={WelcomeScreen}/>
           <Stack.Screen name="Signup" component={SignupScreen} />
           <Stack.Screen name="Login" component={LoginScreen} />
 
