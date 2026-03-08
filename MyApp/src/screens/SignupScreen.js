@@ -49,6 +49,8 @@ export default function SignupScreen({ navigation }) {
       ...(cleanLinkedin ? { linkedin: cleanLinkedin } : {}),
       ...(cleanGithub ? { github: cleanGithub } : {}),
       ...(cleanBio ? { bio: cleanBio } : {}),
+      //Adding points functionality for each user with 0 points at sign-up
+      points: 0,
     };
 
       await setDoc(doc(db, "users", userID), profileData);

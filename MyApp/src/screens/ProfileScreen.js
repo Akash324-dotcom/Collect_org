@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect,useState } from "react";
 import {
   View,
   Text,
@@ -12,17 +12,74 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from "expo-image-picker";
 import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from "..\\App"; 
+import { useTheme } from "../../App"; 
+import { doc, setDoc, getDoc, serverTimestamp } from "firebase/firestore";
+import { auth, db } from "../../firebaseConfig";
+
+// function to display profile information and placeholders
+const ProfileField = ({ label, field, profile, setProfile, isEditing }) => {
+    const hasValue = profile?.[field] !== undefined && profile?.[field] !== null;
+
+    return (
+      <View style={styles.fieldContainer}>
+        {hasValue && (
+          <Text style={styles.smallLabel}>{label}</Text>
+        )}
+
+        <View style={styles.fieldBox}>
+          {isEditing && field !== "points" ? (
+            <TextInput
+              value={String(profile?.[field] ?? "")}
+              onChangeText={(text) =>
+                setProfile({ ...profile, [field]: text })
+              }
+              placeholder={label}
+              placeholderTextColor="#aaa"
+              style={styles.fieldValue}
+            />
+          ) : (
+            <Text style={hasValue ? styles.fieldValue : styles.placeholder}>
+              {profile?.[field] ?? label}
+            </Text>
+          )}
+        </View>
+      </View>
+    );
+  };
 
 export default function ProfileScreen({ navigation }) {
   const { colors, isDarkMode, toggleTheme } = useTheme();
 
   const [image, setImage] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
-  const [name, setName] = useState("First Name Last Name");
-  const [github, setGithub] = useState("GitHub Link (if provided)");
-  const [linkedin, setLinkedin] = useState("LinkedIn Link (if provided)");
-  const [bio, setBio] = useState("Biography");
+  const [profile, setProfile] = useState({
+    name: "",
+    github: "",
+    linkedin: "",
+    bio: "",
+  });
+  
+  // function to fetch user profile from firebase
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const user = auth.currentUser;
+        if (!user) return;
+
+        const docRef = doc(db, "users", user.uid);
+        const docSnap = await getDoc(docRef);
+
+        if (docSnap.exists()) {
+          console.log(docSnap.data());
+          setProfile(docSnap.data());
+        }
+      } catch (error) {
+        console.log("Error fetching profile:", error);
+      }
+    };
+
+    fetchProfile();
+  }, []);
 
   const openImageOptions = () => {
     Alert.alert("Profile Picture", "Choose an option", [
@@ -60,6 +117,32 @@ export default function ProfileScreen({ navigation }) {
     if (!result.canceled) setImage(result.assets[0].uri);
   };
 
+  // function to update profile information in firebase
+  const saveProfile = async () => {
+    try {
+      const user = auth.currentUser;
+      if (!user) return;
+
+      const docRef = doc(db, "users", user.uid);
+
+      await setDoc(
+        docRef,
+        {
+          ...profile,
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+
+      setIsEditing(false);
+
+      Alert.alert("Success", "Profile updated successfully!");
+    } catch (error) {
+      console.log("Error saving profile:", error);
+      Alert.alert("Error", "Could not save profile.");
+    }
+  };
+
   return (
     <SafeAreaView style={[styles.mainContainer, { backgroundColor: colors.background }]}>
       {/* HEADER */}
@@ -95,61 +178,58 @@ export default function ProfileScreen({ navigation }) {
           </View>
         </View>
 
-        {/* Name Field */}
-        {isEditing ? (
-          <TextInput 
-            style={[styles.input, { color: colors.text, borderBottomColor: colors.primary, borderBottomWidth: 1 }]} 
-            value={name} 
-            onChangeText={setName} 
-          />
-        ) : (
-          <Text style={[styles.displayText, { color: colors.text }]}>{name}</Text>
-        )}
-        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <ProfileField
+          label="Name"
+          field="name"
+          profile={profile}
+          setProfile={setProfile}
+          isEditing={isEditing}
+        />
 
-        {/* GitHub Field */}
-        {isEditing ? (
-          <TextInput 
-            style={[styles.input, { color: colors.text, borderBottomColor: colors.primary, borderBottomWidth: 1 }]} 
-            value={github} 
-            onChangeText={setGithub} 
-          />
-        ) : (
-          <Text style={[styles.displayText, { color: colors.text }]}>{github}</Text>
-        )}
-        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <ProfileField
+          label="GitHub"
+          field="github"
+          profile={profile}
+          setProfile={setProfile}
+          isEditing={isEditing}
+        />
 
-        {/* LinkedIn Field */}
-        {isEditing ? (
-          <TextInput 
-            style={[styles.input, { color: colors.text, borderBottomColor: colors.primary, borderBottomWidth: 1 }]} 
-            value={linkedin} 
-            onChangeText={setLinkedin} 
-          />
-        ) : (
-          <Text style={[styles.displayText, { color: colors.text }]}>{linkedin}</Text>
-        )}
-        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <ProfileField
+          label="LinkedIn"
+          field="linkedin"
+          profile={profile}
+          setProfile={setProfile}
+          isEditing={isEditing}
+        />
 
-        {/* Bio Field */}
-        {isEditing ? (
-          <TextInput
-            style={[styles.input, styles.bioInput, { color: colors.text, borderColor: colors.border, borderWidth: 1, borderRadius: 8, padding: 10 }]}
-            value={bio}
-            onChangeText={setBio}
-            multiline
-          />
-        ) : (
-          <Text style={[styles.displayText, { color: colors.text }]}>{bio}</Text>
-        )}
-        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <ProfileField
+          label="Bio"
+          field="bio"
+          profile={profile}
+          setProfile={setProfile}
+          isEditing={isEditing}
+        />
+
+        <ProfileField
+          label="Your points"
+          field="points"
+          profile={profile}
+          setProfile={setProfile}
+          isEditing={isEditing}
+        />
 
         <TouchableOpacity
           style={[styles.bottomEditButton, { backgroundColor: colors.text }]}
-          onPress={() => setIsEditing(!isEditing)}
+          onPress={() => {
+            if (isEditing) {
+              saveProfile();
+            } else {
+              setIsEditing(true);
+            }
+          }}
         >
           <Text style={[styles.bottomEditText, { color: colors.background }]}>
-            {isEditing ? "Save" : "Edit Profile"}
+            {isEditing ? "Save Profile" : "Edit Profile"}
           </Text>
         </TouchableOpacity>
       </ScrollView>
@@ -222,10 +302,6 @@ const styles = StyleSheet.create({
     textAlignVertical: "top",
     marginTop: 10,
   },
-  divider: {
-    height: 1,
-    marginVertical: 15,
-  },
   menuIconContainer: {
     gap: 6 
   },
@@ -247,4 +323,29 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "600",
   },
+  fieldContainer: {
+  marginBottom: 18,
+},
+smallLabel: {
+  fontSize: 12,
+  color: "#888",
+  marginBottom: 4,
+  marginLeft: 8,
+},
+fieldBox: {
+  backgroundColor: "#f2f2f2",
+  borderRadius: 10,
+  paddingVertical: 14,
+  paddingHorizontal: 14,
+  borderWidth: 1,
+  borderColor: "#e0e0e0",
+},
+fieldValue: {
+  fontSize: 16,
+  color: "#222",
+},
+placeholder: {
+  fontSize: 16,
+  color: "#aaa",
+},
 });
