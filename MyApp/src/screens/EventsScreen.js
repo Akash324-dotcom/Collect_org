@@ -134,6 +134,15 @@ const EventsScreen = ({ navigation }) => {
       });
     }, []);
 
+  const weatherAnimations = {
+    clearDay: require('../../assets/sunny.json'),
+    clearNight: require('../../assets/Weather-night.json'),
+    clouds: require('../../assets/clouds.json'),
+    rain: require('../../assets/rain.json'),
+    snow: require('../../assets/Snowflakes.json'),
+    thunder: require('../../assets/Weather-storm.json')
+  };
+
   const weatherTheme = {
     colors: isDarkMode ? ['#0f0f0f', '#1a1a1a'] : ['#f0f0f0', '#e0e0e0'],
     animation: require('../../assets/clouds.json'), 
@@ -213,6 +222,9 @@ const EventsScreen = ({ navigation }) => {
                   </Text>
                   <Text style={[styles.cardSub, {color: isDarkMode || isHovered ? '#fff' : '#515050', opacity: 0.7}]}>
                     {nextEvent.date}
+                  </Text>
+                  <Text style={[styles.cardSub, {color: isDarkMode || isHovered ? '#fff' : '#515050', opacity: 0.7, marginTop: 8}]}>
+                    Click to register
                   </Text>
                 </View>
               )}
