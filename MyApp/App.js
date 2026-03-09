@@ -1,6 +1,7 @@
 import 'react-native-gesture-handler';
 import React, { useState, createContext, useContext } from 'react';
 import { StatusBar } from 'expo-status-bar';
+<<<<<<< HEAD
 import {
 StyleSheet,
  Text,
@@ -355,6 +356,15 @@ function Project_Showcase({ navigation, route }) {
         <Text style={[styles.username, { color: colors.text }]}>{item.user}</Text>
         <Text style={[styles.location, { color: colors.subtext }]}>{item.location}</Text>
         </View>
+=======
+import { StyleSheet, Text, View } from 'react-native';
+
+export default function App() {
+  return (
+    <View style={styles.container}>
+      <Text>Open up App.js to start working on your app!</Text>
+      <StatusBar style="auto" />
+>>>>>>> origin/main
     </View>
     
     <View style={styles.videoContainer}>
