@@ -476,6 +476,10 @@ function Project_Showcase({ navigation, route }) {
 
     {/* --- NEW POST FORM --- */}
     <Modal visible={isPostModalVisible} animationType="slide" transparent={true}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
       <View style={styles.glassOverlay}>
         <View style={[styles.modernForm, { backgroundColor: colors.card }]}>
           <View style={styles.formTop}>
@@ -485,7 +489,7 @@ function Project_Showcase({ navigation, route }) {
             </TouchableOpacity>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false}>
+          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <View style={styles.mediaRow}>
               <TouchableOpacity style={[styles.mediaBtn, { backgroundColor: colors.inputBg }]} onPress={recordVideo}>
                 <Ionicons name="camera" size={24} color={colors.primary} />
@@ -529,6 +533,7 @@ function Project_Showcase({ navigation, route }) {
           </ScrollView>
         </View>
       </View>
+      </KeyboardAvoidingView>
     </Modal>
 
     {/* Comments Modal ======================================================= */}
@@ -592,6 +597,48 @@ function Project_Showcase({ navigation, route }) {
 
             </View>
           </KeyboardAvoidingView>
+        </View>
+      </TouchableWithoutFeedback>
+    </Modal>
+
+    <Modal
+      transparent={true}
+      visible={menuVisible}
+      animationType="fade"
+    >
+      <TouchableWithoutFeedback onPress={() => setMenuVisible(false)}>
+        <View style={{
+          flex:1,
+          backgroundColor:"rgba(0,0,0,0.4)",
+          justifyContent:"center",
+          alignItems:"center"
+        }}>
+          <View style={{
+            backgroundColor:"white",
+            padding:20,
+            borderRadius:15,
+            width:200
+          }}>
+
+            <TouchableOpacity
+              style={{ padding:10 }}
+              onPress={() => deletePost(activePostId)}
+            >
+              <Text style={{ color:"red", fontWeight:"bold", textAlign:"center"}}>
+                Delete Post
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={{ padding:10 }}
+              onPress={() => setMenuVisible(false)}
+            >
+              <Text style={{ textAlign:"center" }}>
+                Cancel
+              </Text>
+            </TouchableOpacity>
+
+          </View>
         </View>
       </TouchableWithoutFeedback>
     </Modal>
