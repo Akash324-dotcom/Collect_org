@@ -25,6 +25,7 @@ import { Video, ResizeMode } from 'expo-av';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as Linking from 'expo-linking';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createDrawerNavigator } from '@react-navigation/drawer';
@@ -48,30 +49,62 @@ const drawer = createDrawerNavigator();
 const ThemeContext = createContext();
 
 const ThemeProvider = ({ children }) => {
-  const [isDarkMode, setIsDarkMode] = useState(false);
-  const toggleTheme = () => setIsDarkMode(!isDarkMode);
 
-  const theme = {
-    isDarkMode,
-    toggleTheme,
-    colors: {
-      background: isDarkMode ? '#0A0A0A' : '#F2F2F7',
-      card: isDarkMode ? '#1C1C1E' : '#FFFFFF',
-      text: isDarkMode ? '#FFFFFF' : '#000000',
-      subtext: isDarkMode ? '#8E8E93' : '#636366',
-      border: isDarkMode ? '#38383A' : '#E5E5EA',
-      primary: '#6366f1',
-      accent: '#818cf8',
-      inputBg: isDarkMode ? '#2C2C2E' : '#E9E9EB',
-    }
+    const [isDarkMode, setIsDarkMode] = useState(false);
+
+    // Load theme when app starts
+    React.useEffect(() => {
+      loadTheme();
+    }, []);
+
+    const loadTheme = async () => {
+      try {
+        const storedTheme = await AsyncStorage.getItem("themeMode");
+
+        if (storedTheme !== null) {
+          setIsDarkMode(JSON.parse(storedTheme));
+        }
+
+      } catch (error) {
+        console.log("Error loading theme:", error);
+      }
+    };
+
+    const toggleTheme = async () => {
+
+      const newValue = !isDarkMode;
+
+      setIsDarkMode(newValue);
+
+      try {
+        await AsyncStorage.setItem("themeMode", JSON.stringify(newValue));
+      } catch (error) {
+        console.log("Error saving theme:", error);
+      }
+
+    };
+
+    const theme = {
+      isDarkMode,
+      toggleTheme,
+      colors: {
+        background: isDarkMode ? '#0A0A0A' : '#F2F2F7',
+        card: isDarkMode ? '#1C1C1E' : '#FFFFFF',
+        text: isDarkMode ? '#FFFFFF' : '#000000',
+        subtext: isDarkMode ? '#8E8E93' : '#636366',
+        border: isDarkMode ? '#38383A' : '#E5E5EA',
+        primary: '#6366f1',
+        accent: '#818cf8',
+        inputBg: isDarkMode ? '#2C2C2E' : '#E9E9EB',
+      }
+    };
+
+    return (
+      <ThemeContext.Provider value={theme}>
+        {children}
+      </ThemeContext.Provider>
+    );
   };
-
-  return (
-    <ThemeContext.Provider value={theme}>
-      {children}
-    </ThemeContext.Provider>
-  );
-};
 
 export const useTheme = () => useContext(ThemeContext);
 
@@ -107,6 +140,31 @@ function Project_Showcase({ navigation, route }) {
  const [activeCommentPost, setActiveCommentPost] = useState(null);
 
 
+ React.useEffect(() => {
+    loadPosts();
+  }, []);
+
+  const loadPosts = async () => {
+    try {
+      const storedPosts = await AsyncStorage.getItem("posts");
+      if (storedPosts) {
+        setPosts(JSON.parse(storedPosts));
+      } else {
+        setPosts(INITIAL_POSTS);
+      }
+    } catch (error) {
+      console.log("Error loading posts");
+    }
+  };
+
+  const savePosts = async (newPosts) => {
+    try {
+      await AsyncStorage.setItem("posts", JSON.stringify(newPosts));
+    } catch (error) {
+      console.log("Error saving posts");
+    }
+  };
+
  const pickVideoFromLibrary = async () => {
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) return Alert.alert("Permission required");
@@ -129,37 +187,76 @@ function Project_Showcase({ navigation, route }) {
   if (!result.canceled) setSelectedVideo(result.assets[0].uri);
  };
 
- const handleAddNewPost = () => {
+ const handleAddNewPost = async () => {
   if (!selectedVideo || !description) {
-   Alert.alert("Missing Info", "Please provide a video and description.");
-   return;
+    Alert.alert("Missing Info", "Please provide a video and description.");
+    return;
   }
+
   const newProject = {
-   id: Date.now().toString(),
-   user: 'Current User',
-   location: 'Halifax, NS',
-   videoUri: selectedVideo,
-   description: description,
-   languages: techStack.split(',').map(s => s.trim()),
+    id: Date.now().toString(),
+    user: 'Current User',
+    location: 'Halifax, NS',
+    videoUri: selectedVideo,
+    description: description,
+    languages: techStack.split(',').map(s => s.trim()),
   };
-  setPosts([newProject, ...posts]);
+
+  const updatedPosts = [newProject, ...posts];
+
+  setPosts(updatedPosts);
+  await savePosts(updatedPosts);
+
   setSelectedVideo(null);
   setDescription('');
   setTechStack('');
   setIsPostModalVisible(false);
- };
+};
 
- const deletePost = (id) => {
-    setPosts(posts.filter(post => post.id !== id));
+ const deletePost = async (id) => {
+    const updatedPosts = posts.filter(post => post.id !== id);
+    setPosts(updatedPosts);
+    await savePosts(updatedPosts);
     setMenuVisible(false);
  };
 
+ React.useEffect(() => {
+    loadLikes();
+  }, []);
+
+  const loadLikes = async () => {
+    const storedLikes = await AsyncStorage.getItem("likes");
+    if (storedLikes) {
+      setLikedPosts(JSON.parse(storedLikes));
+    }
+  };
+
+  const saveLikes = async (likes) => {
+    await AsyncStorage.setItem("likes", JSON.stringify(likes));
+  };
  // Function to toggle like button
-  const toggleLike = (id) => {
-    setLikedPosts(prev => ({
-      ...prev,
-      [id]: !prev[id],
-    }));
+  const toggleLike = async (id) => {
+    const updatedLikes = {
+      ...likedPosts,
+      [id]: !likedPosts[id],
+    };
+    setLikedPosts(updatedLikes);
+    await saveLikes(updatedLikes);
+  };
+
+  React.useEffect(() => {
+    loadComments();
+  }, []);
+
+  const loadComments = async () => {
+    const storedComments = await AsyncStorage.getItem("comments");
+    if (storedComments) {
+      setCommentsByPost(JSON.parse(storedComments));
+    }
+  };
+
+  const saveComments = async (comments) => {
+    await AsyncStorage.setItem("comments", JSON.stringify(comments));
   };
 
   // Function to share post
@@ -206,7 +303,7 @@ function Project_Showcase({ navigation, route }) {
   };
 
   // Function to add comment on post
-  const addComment = () => {
+  const addComment = async () => {
     if (!activeCommentPost) return;
 
     const text = commentText.trim();
@@ -219,13 +316,16 @@ function Project_Showcase({ navigation, route }) {
       time: new Date().toLocaleString(),
     };
 
-    setCommentsByPost(prev => {
-      const existing = prev[activeCommentPost.id] ?? [];
-      return {
-        ...prev,
-        [activeCommentPost.id]: [newComment, ...existing], // newest first
-      };
-    });
+    const updatedComments = {
+      ...commentsByPost,
+      [activeCommentPost.id]: [
+        newComment,
+        ...(commentsByPost[activeCommentPost.id] ?? [])
+      ],
+    };
+
+    setCommentsByPost(updatedComments);
+    await saveComments(updatedComments);
 
     setCommentText('');
   };
