@@ -62,7 +62,7 @@ const EventsScreen = ({ navigation }) => {
   const [loading, setLoading] = useState(true);
   
   // LUMA STATE
-  const [nextEvent, setNextEvent] = useState({ title: 'Upcoming...', date: 'Checking dates' });
+  const [nextEvent, setNextEvent] = useState({ title: 'Upcoming...', date: 'Checking dates', link: null });
 
   const GEONAMES_USERNAME = 'msajan'; 
   const HALIFAX_LAT = '44.6488'; 
@@ -107,6 +107,9 @@ const EventsScreen = ({ navigation }) => {
         const futureEvents = events.map(block => {
           const summary = block.match(/SUMMARY:(.*)/)?.[1]?.trim() || "Next Event";
           const dtStart = block.match(/DTSTART:(.*)/)?.[1]?.trim() || "";
+          const rawLink = block.match(/https:\/\/luma\.com\/[a-zA-Z0-9]{8}/)?.[0] || null;
+
+          const link = rawLink ? rawLink.trim() : null;
           
           // Parse the date to check if it's in the future
           const year = dtStart.substring(0, 4);
@@ -115,14 +118,15 @@ const EventsScreen = ({ navigation }) => {
           const hour = dtStart.substring(9, 11);
           const dateObj = new Date(Date.UTC(year, month, day, hour));
           
-          return { title: summary, dateObj, dtStart };
+          return { title: summary, dateObj, dtStart, link };
         }).filter(e => e.dateObj > now) // Only future events
           .sort((a, b) => a.dateObj - b.dateObj); // Closest first
 
         if (futureEvents.length > 0) {
           setNextEvent({
             title: futureEvents[0].title,
-            date: formatIcsDate(futureEvents[0].dtStart)
+            date: formatIcsDate(futureEvents[0].dtStart),
+            link: futureEvents[0].link
           });
         } else {
           setNextEvent({ title: "No Upcoming Events", date: "Check back later" });
@@ -196,7 +200,7 @@ const EventsScreen = ({ navigation }) => {
               hoverTheme="green" 
               isAppDark={isDarkMode} 
               style={styles.squareCard}
-              onPress={() => handleLinking('https://luma.com/CollectHalifax')}
+              onPress={() => nextEvent.link && handleLinking(nextEvent.link)}
             >
               {(isHovered) => (
                 <View style={styles.cardInternal}>
@@ -248,6 +252,24 @@ const EventsScreen = ({ navigation }) => {
               <View style={{ flex: 1, paddingRight: 10 }}>
                 <Text style={[styles.wideTitle, {color: isDarkMode && !isHovered ? '#fff' : '#000'}]}>Join the Movement</Text>
                 <Text style={[styles.wideSub, {color: isDarkMode && !isHovered ? '#666' : '#333'}]}>A community of creators in Halifax.</Text>
+              </View>
+              <View style={[styles.circleBtn, {backgroundColor: isDarkMode && !isHovered ? '#fff' : '#000'}]}>
+                <Text style={{color: isDarkMode && !isHovered ? '#000' : '#fff', fontWeight: 'bold'}}>→</Text>
+              </View>
+            </View>
+          )}
+        </InteractiveCard>
+        <InteractiveCard 
+          hoverTheme="white" 
+          isAppDark={isDarkMode} 
+          style={[styles.wideCard, {backgroundColor: colors.card, borderColor: colors.border}]} 
+          onPress={() => handleLinking('https://www.collecthalifax.org/demo-day')}
+        >
+          {(isHovered) => (
+            <View style={styles.wideCardContent}>
+              <View style={{ flex: 1, paddingRight: 10 }}>
+                <Text style={[styles.wideTitle, {color: isDarkMode && !isHovered ? '#fff' : '#000'}]}>Browse Demo Day</Text>
+                <Text style={[styles.wideSub, {color: isDarkMode && !isHovered ? '#666' : '#333'}]}>Showcase of innovative projects. Let the explorers and entrepreneurs explore who you are.</Text>
               </View>
               <View style={[styles.circleBtn, {backgroundColor: isDarkMode && !isHovered ? '#fff' : '#000'}]}>
                 <Text style={{color: isDarkMode && !isHovered ? '#000' : '#fff', fontWeight: 'bold'}}>→</Text>

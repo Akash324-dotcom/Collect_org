@@ -115,23 +115,6 @@ const Dashboard = ({ navigation }) => {
                 </Text>
               </View>
 
-              <View style={[styles.separatedBox, styles.ctaBox]}>
-                <Text style={styles.ctaText}>Ready to start building?</Text>
-                
-                <TouchableOpacity 
-                  style={styles.primaryButton} 
-                  onPress={() => Linking.openURL('https://luma.com/CollectHalifax')}
-                >
-                  <Text style={styles.buttonText}>JOIN THE MOVEMENT</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity 
-                  style={styles.secondaryButton} 
-                  onPress={() => Linking.openURL('https://www.collecthalifax.org/demo-day')}
-                >
-                  <Text style={styles.secondaryButtonText}>BROWSE DEMO DAY</Text>
-                </TouchableOpacity>
-              </View>
                 <View style={[styles.separatedBox, styles.contactBox]}>
                 <View style={styles.contactHeaderContainer}>
                     <Text style={styles.contactHeader}>Get in Touch</Text>
