@@ -26,6 +26,8 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as Linking from 'expo-linking';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { auth, db } from "./firebaseConfig";
+import { doc, getDoc } from "firebase/firestore";
 
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createDrawerNavigator } from '@react-navigation/drawer';
@@ -36,6 +38,7 @@ import ProfileScreen from "./src/screens/ProfileScreen"
 import SignupScreen from "./src/screens/SignupScreen";
 import LoginScreen from "./src/screens/LoginScreen";
 import WelcomeScreen from "./src/screens/WelcomeScreen";
+import UserProfileView from "./src/screens/UserProfileView";
 
 
 const Stack = createNativeStackNavigator();
@@ -112,6 +115,7 @@ const INITIAL_POSTS = [
  {
   id: '1',
   user: 'Akash Maity',
+  userId: 'H9zyLEz5hmXE33w2TdC3rTSYAAH3',
   videoUri: 'https://d23dyxeqlo5psv.cloudfront.net/big_buck_bunny.mp4',
   description: 'Building a bridge between AI and students. This assistant handles scheduling, notes, and n8n workflows seamlessly.',
   languages: ['TypeScript', 'Python', 'Node.js'],
@@ -138,6 +142,26 @@ function Project_Showcase({ navigation, route }) {
  const [isCommentsVisible, setIsCommentsVisible] = useState(false);
  const [commentText, setCommentText] = useState('');
  const [activeCommentPost, setActiveCommentPost] = useState(null);
+
+ const [currentUserName, setCurrentUserName] = useState("");
+
+//Get current user's name
+ React.useEffect(() => {
+  const loadCurrentUserName = async () => {
+    try {
+      const userRef = doc(db, "users", auth.currentUser.uid);
+      const userSnap = await getDoc(userRef);
+
+      if (userSnap.exists()) {
+        setCurrentUserName(userSnap.data().name);
+      }
+    } catch (error) {
+      console.log("Error loading current user name:", error);
+    }
+  };
+
+  loadCurrentUserName();
+}, []);
 
 
  React.useEffect(() => {
@@ -195,7 +219,8 @@ function Project_Showcase({ navigation, route }) {
 
   const newProject = {
     id: Date.now().toString(),
-    user: 'Current User',
+    user: currentUserName,
+    userId: auth.currentUser?.uid,
     location: 'Halifax, NS',
     videoUri: selectedVideo,
     description: description,
@@ -311,7 +336,7 @@ function Project_Showcase({ navigation, route }) {
 
     const newComment = {
       id: Date.now().toString(),
-      user: 'Current User',
+      user: currentUserName,
       text,
       time: new Date().toLocaleString(),
     };
@@ -339,24 +364,40 @@ function Project_Showcase({ navigation, route }) {
     onPress={() => setSelectedProject(item)}
     activeOpacity={0.95}
     >
-        <TouchableOpacity 
-        style={styles.menuDots} 
-        onPress={() => {
-            setActivePostId(item.id);
-            setMenuVisible(true);
-        }}
-        >
-        <Ionicons name="ellipsis-horizontal" size={22} color={colors.subtext} />
+       {auth.currentUser?.uid === item.userId && (
+          <TouchableOpacity 
+            style={styles.menuDots} 
+            onPress={() => {
+              setActivePostId(item.id);
+              setMenuVisible(true);
+            }}
+          >
+          <Ionicons name="ellipsis-horizontal" size={22} color={colors.subtext} />
+          </TouchableOpacity>
+        )}
+
+        <TouchableOpacity
+          style={styles.cardHeader}
+          onPress={() => {
+            const tappedUserId = item.userId;
+
+            if(auth.currentUser?.uid === tappedUserId){
+              navigation.navigate("My Profile");
+            } 
+            else{
+              navigation.navigate("UserProfileView", {
+              userId: tappedUserId,
+              userName: item.user,
+              });
+            }         
+          }}
+          >
+          <View style={[styles.avatar, { backgroundColor: colors.primary }]} />
+          <View>
+            <Text style={[styles.username, { color: colors.text }]}>{item.user}</Text>
+            <Text style={[styles.location, { color: colors.subtext }]}>{item.location}</Text>
+          </View>
         </TouchableOpacity>
-
-    <View style={styles.cardHeader}>
-        <View style={[styles.avatar, { backgroundColor: colors.primary }]} />
-        <View>
-        <Text style={[styles.username, { color: colors.text }]}>{item.user}</Text>
-        <Text style={[styles.location, { color: colors.subtext }]}>{item.location}</Text>
-        </View>
-
-    </View>
     
     <View style={styles.videoContainer}>
         <Video
@@ -664,7 +705,7 @@ export default function App() {
  return (
   <GestureHandlerRootView style={{ flex: 1 }}>
     <ThemeProvider>
-      <NavigationContainer>
+      <NavigationContainer linking={linking}>
         <Stack.Navigator initialRouteName="Welcome" screenOptions={{ headerShown: false }}>
           {/* Auth screens first */}
           <Stack.Screen name="Welcome" component={WelcomeScreen}/>
@@ -688,6 +729,8 @@ export default function App() {
               </drawer.Navigator>
             )}
           </Stack.Screen>
+
+          <Stack.Screen name="UserProfileView" component={UserProfileView} />
         </Stack.Navigator>
       </NavigationContainer>
     </ThemeProvider>

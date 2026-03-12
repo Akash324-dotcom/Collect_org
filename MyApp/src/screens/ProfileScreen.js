@@ -8,6 +8,7 @@ import {
   Image,
   TouchableOpacity,
   Alert,
+  Linking,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from "expo-image-picker";
@@ -17,35 +18,81 @@ import { doc, setDoc, getDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "../../firebaseConfig";
 
 // function to display profile information and placeholders
-const ProfileField = ({ label, field, profile, setProfile, isEditing }) => {
-    const hasValue = profile?.[field] !== undefined && profile?.[field] !== null;
+const ProfileField = ({ label, field, profile, setProfile, isEditing, colors }) => {
+  const rawValue = profile?.[field];
+  const value = rawValue !== undefined && rawValue !== null ? String(rawValue).trim() : "";
+  const hasValue = value !== "";
 
-    return (
-      <View style={styles.fieldContainer}>
-        {hasValue && (
-          <Text style={styles.smallLabel}>{label}</Text>
-        )}
+  if (!isEditing && !hasValue) return null;
 
-        <View style={styles.fieldBox}>
-          {isEditing && field !== "points" ? (
-            <TextInput
-              value={String(profile?.[field] ?? "")}
-              onChangeText={(text) =>
-                setProfile({ ...profile, [field]: text })
-              }
-              placeholder={label}
-              placeholderTextColor="#aaa"
-              style={styles.fieldValue}
-            />
-          ) : (
-            <Text style={hasValue ? styles.fieldValue : styles.placeholder}>
-              {profile?.[field] ?? label}
-            </Text>
-          )}
-        </View>
-      </View>
-    );
+  const isLinkField = field === "github" || field === "linkedin";
+
+  const openLink = async () => {
+    if (!hasValue) return;
+
+    let url = value;
+    if (!url.startsWith("http://") && !url.startsWith("https://")) {
+      url = "https://" + url;
+    }
+
+    try {
+      await Linking.openURL(url);
+    } catch (error) {
+      console.log("Could not open link:", error);
+      Alert.alert("Error", "Could not open link.");
+    }
   };
+
+  return (
+    <View style={styles.fieldContainer}>
+      <Text style={[styles.smallLabel, { color: colors.subtext }]}>
+        {label}
+      </Text>
+
+      {isEditing && field !== "points" ? (
+        <TextInput
+          value={String(profile?.[field] ?? "")}
+          onChangeText={(text) => setProfile({ ...profile, [field]: text })}
+          placeholder={label}
+          placeholderTextColor={colors.subtext}
+          style={[
+            styles.fieldBox,
+            styles.fieldValue,
+            {
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              color: colors.text,
+            },
+          ]}
+          multiline={field === "bio"}
+        />
+      ) : !isEditing && isLinkField ? (
+        <TouchableOpacity
+          onPress={openLink}
+          style={[
+            styles.fieldBox,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
+          <Text style={[styles.linkText, { color: colors.primary }]}>
+            {value}
+          </Text>
+        </TouchableOpacity>
+      ) : (
+        <View
+          style={[
+            styles.fieldBox,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
+          <Text style={[styles.fieldValue, { color: colors.text }]}>
+            {hasValue ? value : label}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+};
 
 export default function ProfileScreen({ navigation }) {
   const { colors, isDarkMode, toggleTheme } = useTheme();
@@ -184,6 +231,7 @@ export default function ProfileScreen({ navigation }) {
           profile={profile}
           setProfile={setProfile}
           isEditing={isEditing}
+          colors={colors}
         />
 
         <ProfileField
@@ -192,6 +240,7 @@ export default function ProfileScreen({ navigation }) {
           profile={profile}
           setProfile={setProfile}
           isEditing={isEditing}
+          colors={colors}
         />
 
         <ProfileField
@@ -200,6 +249,7 @@ export default function ProfileScreen({ navigation }) {
           profile={profile}
           setProfile={setProfile}
           isEditing={isEditing}
+          colors={colors}
         />
 
         <ProfileField
@@ -208,6 +258,7 @@ export default function ProfileScreen({ navigation }) {
           profile={profile}
           setProfile={setProfile}
           isEditing={isEditing}
+          colors={colors}
         />
 
         <ProfileField
@@ -216,6 +267,7 @@ export default function ProfileScreen({ navigation }) {
           profile={profile}
           setProfile={setProfile}
           isEditing={isEditing}
+          colors={colors}
         />
 
         <TouchableOpacity
