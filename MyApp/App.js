@@ -41,6 +41,8 @@ import UserProfileView from "./src/screens/UserProfileView";
 
 import ProjectCard from "./src/components/ProjectCard";
 import ProjectDetailModal from "./src/components/ProjectDetailModal";
+import CommentsModal from "./src/components/CommentsModal";
+import PostInteractions from "./src/components/PostInteractions";
 
 
 const Stack = createNativeStackNavigator();
@@ -139,13 +141,21 @@ function Project_Showcase({ navigation, route }) {
  const [techStack, setTechStack] = useState('');
  const [selectedVideo, setSelectedVideo] = useState(null);
 
- const [likedPosts, setLikedPosts] = useState({});
- const [commentsByPost, setCommentsByPost] = useState({});
- const [isCommentsVisible, setIsCommentsVisible] = useState(false);
- const [commentText, setCommentText] = useState('');
- const [activeCommentPost, setActiveCommentPost] = useState(null);
-
  const [currentUserName, setCurrentUserName] = useState("");
+
+ const {
+    likedPosts,
+    commentsByPost,
+    isCommentsVisible,
+    commentText,
+    setCommentText,
+    activeCommentPost,
+    toggleLike,
+    sharePost,
+    openComments,
+    closeComments,
+    addComment,
+  } = PostInteractions(currentUserName);
 
 //Get current user's name
  React.useEffect(() => {
@@ -247,62 +257,6 @@ function Project_Showcase({ navigation, route }) {
     setMenuVisible(false);
  };
 
- React.useEffect(() => {
-    loadLikes();
-  }, []);
-
-  const loadLikes = async () => {
-    const storedLikes = await AsyncStorage.getItem("likes");
-    if (storedLikes) {
-      setLikedPosts(JSON.parse(storedLikes));
-    }
-  };
-
-  const saveLikes = async (likes) => {
-    await AsyncStorage.setItem("likes", JSON.stringify(likes));
-  };
- // Function to toggle like button
-  const toggleLike = async (id) => {
-    const updatedLikes = {
-      ...likedPosts,
-      [id]: !likedPosts[id],
-    };
-    setLikedPosts(updatedLikes);
-    await saveLikes(updatedLikes);
-  };
-
-  React.useEffect(() => {
-    loadComments();
-  }, []);
-
-  const loadComments = async () => {
-    const storedComments = await AsyncStorage.getItem("comments");
-    if (storedComments) {
-      setCommentsByPost(JSON.parse(storedComments));
-    }
-  };
-
-  const saveComments = async (comments) => {
-    await AsyncStorage.setItem("comments", JSON.stringify(comments));
-  };
-
-  // Function to share post
-  const sharePost = async (post) => {
-    try {
-      const deepLink = Linking.createURL(`post/${post.id}`);
-
-      await Share.share({
-        message:
-          `Check out this project on Collect.\n\n` +
-          `${post.description}\n\n` +
-          `Open in app:\n${deepLink}`
-      });
-    } catch (error) {
-      Alert.alert("Error", "Could not share this post.");
-    }
-  };
-
-
   // Open correct post from shared link
   React.useEffect(() => {
     const id = route?.params?.id;
@@ -315,47 +269,6 @@ function Project_Showcase({ navigation, route }) {
       Alert.alert("Post not found");
     }
   }, [route?.params?.id, posts]);
-
-  // Function to open comments modal
-  const openComments = (post) => {
-    setActiveCommentPost(post);
-    setIsCommentsVisible(true);
-  };
-
-  // Functions to close comments modal
-  const closeComments = () => {
-    setIsCommentsVisible(false);
-    setActiveCommentPost(null);
-    setCommentText('');
-  };
-
-  // Function to add comment on post
-  const addComment = async () => {
-    if (!activeCommentPost) return;
-
-    const text = commentText.trim();
-    if (!text) return;
-
-    const newComment = {
-      id: Date.now().toString(),
-      user: currentUserName,
-      text,
-      time: new Date().toLocaleString(),
-    };
-
-    const updatedComments = {
-      ...commentsByPost,
-      [activeCommentPost.id]: [
-        newComment,
-        ...(commentsByPost[activeCommentPost.id] ?? [])
-      ],
-    };
-
-    setCommentsByPost(updatedComments);
-    await saveComments(updatedComments);
-
-    setCommentText('');
-  };
 
  const renderItem = ({ item }) => (
     <ProjectCard
@@ -434,7 +347,18 @@ function Project_Showcase({ navigation, route }) {
         project={selectedProject}
         onClose={() => setSelectedProject(null)}
         colors={colors}
-      />
+    />
+
+    {/* --- COMMENTS MODAL --- */}
+    <CommentsModal
+      visible={isCommentsVisible}
+      onClose={closeComments}
+      comments={commentsByPost[activeCommentPost?.id] ?? []}
+      commentText={commentText}
+      setCommentText={setCommentText}
+      onSubmit={addComment}
+      colors={colors}
+    />
     
     {/* --- NEW POST FORM --- */}
     <Modal visible={isPostModalVisible} animationType="slide" transparent={true}>
@@ -496,71 +420,6 @@ function Project_Showcase({ navigation, route }) {
         </View>
       </View>
       </KeyboardAvoidingView>
-    </Modal>
-
-    {/* Comments Modal ======================================================= */}
-          <Modal
-            visible={isCommentsVisible}
-            animationType="slide"
-            transparent={true}
-            onRequestClose={closeComments}
-          >
-          <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-            <View style={styles.modalOverlay}>
-              <KeyboardAvoidingView
-                style={{ width: '100%' }}
-                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-                keyboardVerticalOffset={0}
-              >
-                <View style={styles.modalContent}>
-                  {/* Header */}
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={{ fontSize: 20, fontWeight: 'bold' }}>Comments</Text>
-                    <TouchableOpacity onPress={closeComments}>
-                      <Ionicons name="close-circle" size={30} color="gray" />
-                    </TouchableOpacity>
-                </View>
-
-                {/* Comment List */}
-                <FlatList
-                  data={commentsByPost[activeCommentPost?.id] ?? []}
-                  keyExtractor={(item) => item.id}
-                  keyboardShouldPersistTaps="handled"
-                  ListEmptyComponent={
-                    <Text style={{ marginTop: 20, color: '#666' }}>
-                      No comments yet.
-                    </Text>
-                  }
-                  renderItem={({ item }) => (
-                    <View style={{ paddingVertical: 12 }}>
-                      <Text style={{ fontWeight: 'bold' }}>{item.user}</Text>
-                      <Text style={{ color: '#333', marginTop: 4 }}>{item.text}</Text>
-                      <Text style={{ fontSize: 12, color: '#999', marginTop: 2 }}>{item.time}</Text>
-                    </View>
-                  )}
-                />
-
-                {/* Add Comment */}
-                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10 }}>
-                  <TextInput
-                  style={[styles.input, { flex: 1, marginRight: 10 }]}
-                  placeholder="Write a comment..."
-                  value={commentText}
-                  onChangeText={setCommentText}
-                  multiline
-                  />
-                  <TouchableOpacity
-                    style={[styles.submitBtn, { marginTop: 0, paddingHorizontal: 15 }]}
-                    onPress={addComment}
-                    >
-                    <Text style={styles.submitText}>Post</Text>
-                  </TouchableOpacity>
-                </View>
-
-            </View>
-          </KeyboardAvoidingView>
-        </View>
-      </TouchableWithoutFeedback>
     </Modal>
 
     <Modal
