@@ -8,7 +8,6 @@ StyleSheet,
  FlatList,
  Share,
  Alert,
- Image,
  TouchableOpacity,
  Modal,
  Dimensions,
@@ -40,12 +39,15 @@ import LoginScreen from "./src/screens/LoginScreen";
 import WelcomeScreen from "./src/screens/WelcomeScreen";
 import UserProfileView from "./src/screens/UserProfileView";
 
+import ProjectCard from "./src/components/ProjectCard";
+import ProjectDetailModal from "./src/components/ProjectDetailModal";
+
 
 const Stack = createNativeStackNavigator();
 import EventsScreen from "./src/screens/EventsScreen"
 import Dashboard from "./src/screens/Dashboard"
 
-const { height, width } = Dimensions.get('window');
+const { height } = Dimensions.get('window');
 const drawer = createDrawerNavigator();
 
 // --- 1. THEME CONTEXT ---
@@ -355,88 +357,36 @@ function Project_Showcase({ navigation, route }) {
     setCommentText('');
   };
 
-
-
  const renderItem = ({ item }) => (
-  <View style={[styles.cardWrapper]}>
-    <TouchableOpacity
-    style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
-    onPress={() => setSelectedProject(item)}
-    activeOpacity={0.95}
-    >
-       {auth.currentUser?.uid === item.userId && (
-          <TouchableOpacity 
-            style={styles.menuDots} 
-            onPress={() => {
-              setActivePostId(item.id);
-              setMenuVisible(true);
-            }}
-          >
-          <Ionicons name="ellipsis-horizontal" size={22} color={colors.subtext} />
-          </TouchableOpacity>
-        )}
+    <ProjectCard
+      item={item}
+      colors={colors}
+      onPress={() => setSelectedProject(item)}
+      onUserPress={() => {
+        const tappedUserId = item.userId;
 
-        <TouchableOpacity
-          style={styles.cardHeader}
-          onPress={() => {
-            const tappedUserId = item.userId;
-
-            if(auth.currentUser?.uid === tappedUserId){
-              navigation.navigate("My Profile");
-            } 
-            else{
-              navigation.navigate("UserProfileView", {
-              userId: tappedUserId,
-              userName: item.user,
-              });
-            }         
-          }}
-          >
-          <View style={[styles.avatar, { backgroundColor: colors.primary }]} />
-          <View>
-            <Text style={[styles.username, { color: colors.text }]}>{item.user}</Text>
-            <Text style={[styles.location, { color: colors.subtext }]}>{item.location}</Text>
-          </View>
-        </TouchableOpacity>
-    
-    <View style={styles.videoContainer}>
-        <Video
-            source={{ uri: item.videoUri }}
-            style={styles.videoThumbnail}
-            resizeMode={ResizeMode.CONTAIN}
-            isLooping
-            shouldPlay={!selectedProject && !isPostModalVisible}
-            isMuted
-        />
-        <View style={styles.playOverlay}>
-            <Ionicons name="play" size={40} color="rgba(255,255,255,0.7)" />
-        </View>
-    </View>
-
-    <View style={styles.cardFooter}>
-        <TouchableOpacity onPress={() => toggleLike(item.id)}>
-          <Ionicons name={likedPosts[item.id] ? "heart" : "heart-outline"} size={24} color={likedPosts[item.id] ? "red" : "black"}/>
-        </TouchableOpacity>
-
-        <TouchableOpacity onPress={() => sharePost(item)}>
-          <Ionicons name="share-social-outline" size={24} color="black" style={{ marginLeft: 15 }}/>
-        </TouchableOpacity>
-
-      <TouchableOpacity onPress={() => openComments(item)}>
-          <Ionicons name="chatbubble-outline" size={24} color="black" style={{ marginLeft: 15 }}/>
-      </TouchableOpacity>
-
-    </View>
-    
-    <View style={styles.descriptionPreview}>
-        <Text numberOfLines={2} style={[styles.previewText, { color: colors.text }]}>
-            <Text style={{ fontWeight: '700' }}>{item.user} </Text>
-            {item.description}
-        </Text>
-    </View>
-    </TouchableOpacity>
-  </View>
- );
+        if (auth.currentUser?.uid === tappedUserId) {
+          navigation.navigate("My Profile");
+        } else {
+          navigation.navigate("UserProfileView", {
+            userId: tappedUserId,
+            userName: item.user,
+          });
+        }
+      }}
+      showActions={true}
+      liked={!!likedPosts[item.id]}
+      onLike={() => toggleLike(item.id)}
+      onShare={() => sharePost(item)}
+      onComment={() => openComments(item)}
+      showMenu={auth.currentUser?.uid === item.userId}
+      onMenuPress={() => {
+        setActivePostId(item.id);
+        setMenuVisible(true);
+      }}
+      disableAutoPlay={!!selectedProject || isPostModalVisible}
+    />
+  );
 
  return (
   <SafeAreaView style={[styles.mainContainer, { backgroundColor: colors.background }]}>
@@ -479,43 +429,13 @@ function Project_Showcase({ navigation, route }) {
     </TouchableOpacity>
 
     {/* --- PROJECT DETAIL VIEW --- */}
-    <Modal visible={!!selectedProject} animationType="slide" presentationStyle="pageSheet">
-      <View style={[styles.detailContainer, { backgroundColor: colors.background }]}>
-       <View style={styles.detailHeaderLine} />
-       <TouchableOpacity onPress={() => setSelectedProject(null)} style={styles.detailClose}>
-         <Ionicons name="chevron-down" size={30} color={colors.subtext} />
-       </TouchableOpacity>
-       
-       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-        <Video
-         source={{ uri: selectedProject?.videoUri }}
-         style={styles.detailVideo}
-         useNativeControls
-         resizeMode={ResizeMode.CONTAIN}
-         shouldPlay={!!selectedProject}
-        />
-        <View style={styles.detailBody}>
-         <Text style={[styles.detailTitle, { color: colors.text }]}>{selectedProject?.user}'s Project</Text>
-         <View style={[styles.detailLocationBadge, { backgroundColor: colors.inputBg }]}>
-            <Ionicons name="location" size={14} color={colors.primary} />
-            <Text style={[styles.detailLocationText, { color: colors.subtext }]}>{selectedProject?.location}</Text>
-         </View>
-         
-         <Text style={[styles.detailDesc, { color: colors.text }]}>{selectedProject?.description}</Text>
-         
-         <Text style={[styles.sectionTitle, { color: colors.text }]}>Technologies Used</Text>
-         <View style={styles.techBadgeContainer}>
-            {selectedProject?.languages?.map((lang, index) => (
-                <View key={index} style={[styles.techBadge, { backgroundColor: colors.primary + '15' }]}>
-                    <Text style={[styles.techText, { color: colors.primary }]}>{lang}</Text>
-                </View>
-            ))}
-         </View>
-        </View>
-       </ScrollView>
-      </View>
-    </Modal>
-
+    <ProjectDetailModal
+        visible={!!selectedProject}
+        project={selectedProject}
+        onClose={() => setSelectedProject(null)}
+        colors={colors}
+      />
+    
     {/* --- NEW POST FORM --- */}
     <Modal visible={isPostModalVisible} animationType="slide" transparent={true}>
       <KeyboardAvoidingView
@@ -755,42 +675,6 @@ const styles = StyleSheet.create({
   justifyContent: 'center',
   alignItems: 'center',
  },
- cardWrapper: {
-  paddingHorizontal: 12,
-  paddingVertical: 8,
- },
- card: {
-  borderRadius: 24,
-  overflow: 'hidden',
-  borderWidth: 1,
-  elevation: 2,
-  shadowColor: "#000",
-  shadowOffset: { width: 0, height: 4 },
-  shadowOpacity: 0.05,
-  shadowRadius: 10,
- },
- cardHeader: { flexDirection: 'row', alignItems: 'center', padding: 16 },
- avatar: { width: 38, height: 38, borderRadius: 12, marginRight: 12 },
- username: { fontWeight: '700', fontSize: 15 },
- location: { fontSize: 11, marginTop: 1 },
- menuDots: { position: 'absolute', top: 20, right: 16, zIndex: 10 },
- videoContainer: { width: '100%', height: 320, position: 'relative' },
- videoThumbnail: { width: '100%', height: '100%' },
- playOverlay: {
-    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, 
-    justifyContent: 'center', 
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.1)' 
- },
- cardFooter: { 
-    flexDirection: 'row', 
-    justifyContent: 'space-between', 
-    paddingHorizontal: 16, 
-    paddingTop: 16 
- },
- actionGroup: { flexDirection: 'row', alignItems: 'center' },
- descriptionPreview: { paddingHorizontal: 16, paddingVertical: 12 },
- previewText: { fontSize: 14, lineHeight: 18 },
  fab: {
   position: 'absolute',
   bottom: 40,
@@ -805,27 +689,6 @@ const styles = StyleSheet.create({
   shadowOpacity: 0.3,
   shadowRadius: 8,
  },
-
- // Detail View
- detailContainer: { flex: 1 },
- detailHeaderLine: { 
-    width: 40, height: 5, backgroundColor: '#ccc', 
-    borderRadius: 3, alignSelf: 'center', marginTop: 10 
- },
- detailClose: { alignSelf: 'center', padding: 10 },
- detailVideo: { width: '100%', height: 400, backgroundColor: '#000' },
- detailBody: { padding: 24 },
- detailTitle: { fontSize: 26, fontWeight: '800' },
- detailLocationBadge: { 
-    flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start',
-    paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, marginTop: 8
- },
- detailLocationText: { fontSize: 13, marginLeft: 4, fontWeight: '600' },
- detailDesc: { fontSize: 17, marginTop: 20, lineHeight: 26, opacity: 0.9 },
- sectionTitle: { fontSize: 18, fontWeight: '700', marginTop: 30 },
- techBadgeContainer: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 15, gap: 10 },
- techBadge: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12 },
- techText: { fontWeight: '700', fontSize: 14 },
 
  // Form Styles
  glassOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' },
