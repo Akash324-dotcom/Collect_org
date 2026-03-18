@@ -15,11 +15,13 @@ export default function PostInteractions(currentUserName) {
     loadComments();
   }, []);
 
-  const loadLikes = async () => {
+   const loadLikes = async () => {
     try {
       const storedLikes = await AsyncStorage.getItem("likes");
       if (storedLikes) {
         setLikedPosts(JSON.parse(storedLikes));
+      } else {
+        setLikedPosts({});
       }
     } catch (error) {
       console.log("Error loading likes:", error);
@@ -49,6 +51,8 @@ export default function PostInteractions(currentUserName) {
       const storedComments = await AsyncStorage.getItem("comments");
       if (storedComments) {
         setCommentsByPost(JSON.parse(storedComments));
+      } else {
+        setCommentsByPost({});
       }
     } catch (error) {
       console.log("Error loading comments:", error);
@@ -131,5 +135,7 @@ export default function PostInteractions(currentUserName) {
     openComments,
     closeComments,
     addComment,
+    loadLikes,
+    loadComments,
   };
 }

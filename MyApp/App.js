@@ -1,5 +1,5 @@
 import 'react-native-gesture-handler';
-import React, { useState, createContext, useContext } from 'react';
+import React, { useState, createContext, useContext, useCallback } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import {
 StyleSheet,
@@ -30,7 +30,7 @@ import { doc, getDoc } from "firebase/firestore";
 
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createDrawerNavigator } from '@react-navigation/drawer';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, useFocusEffect } from '@react-navigation/native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import ProfileScreen from "./src/screens/ProfileScreen"
@@ -144,18 +144,20 @@ function Project_Showcase({ navigation, route }) {
  const [currentUserName, setCurrentUserName] = useState("");
 
  const {
-    likedPosts,
-    commentsByPost,
-    isCommentsVisible,
-    commentText,
-    setCommentText,
-    activeCommentPost,
-    toggleLike,
-    sharePost,
-    openComments,
-    closeComments,
-    addComment,
-  } = PostInteractions(currentUserName);
+  likedPosts,
+  commentsByPost,
+  isCommentsVisible,
+  commentText,
+  setCommentText,
+  activeCommentPost,
+  toggleLike,
+  sharePost,
+  openComments,
+  closeComments,
+  addComment,
+  loadLikes,
+  loadComments,
+} = PostInteractions(currentUserName);
 
 //Get current user's name
  React.useEffect(() => {
@@ -175,10 +177,13 @@ function Project_Showcase({ navigation, route }) {
   loadCurrentUserName();
 }, []);
 
-
- React.useEffect(() => {
+useFocusEffect(
+  React.useCallback(() => {
     loadPosts();
-  }, []);
+    loadLikes();
+    loadComments();
+  }, [])
+);
 
   const loadPosts = async () => {
     try {

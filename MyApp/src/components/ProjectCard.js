@@ -37,7 +37,12 @@ export default function ProjectCard({
           </TouchableOpacity>
         )}
 
-        <TouchableOpacity style={styles.cardHeader} onPress={onUserPress}>
+        <TouchableOpacity
+          style={styles.cardHeader}
+          onPress={onUserPress}
+          disabled={!onUserPress}
+          activeOpacity={onUserPress ? 0.7 : 1}
+          >
           <View style={[styles.avatar, { backgroundColor: colors.primary }]} />
           <View>
             <Text style={[styles.username, { color: colors.text }]}>
