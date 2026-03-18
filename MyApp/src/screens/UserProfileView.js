@@ -1,26 +1,37 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
   Image,
   TouchableOpacity,
   Linking,
+  FlatList,
+  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useFocusEffect } from "@react-navigation/native";
 import { useTheme } from "../../App";
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "../../firebaseConfig";
 
+import ProjectCard from "../components/ProjectCard";
+import ProjectDetailModal from "../components/ProjectDetailModal";
+import CommentsModal from "../components/CommentsModal";
+import PostInteractions from "../components/PostInteractions";
+
 const ProfileField = ({ label, value, colors, isLink }) => {
-  if (!value) return null;
+  const safeValue =
+    value !== undefined && value !== null ? String(value).trim() : "";
+
+  if (!safeValue) return null;
 
   const openLink = async () => {
-    let url = value;
+    let url = safeValue;
 
-    if (!url.startsWith("http")) {
+    if (!url.startsWith("http://") && !url.startsWith("https://")) {
       url = "https://" + url;
     }
 
@@ -28,6 +39,7 @@ const ProfileField = ({ label, value, colors, isLink }) => {
       await Linking.openURL(url);
     } catch (error) {
       console.log("Could not open link:", error);
+      Alert.alert("Error", "Could not open link.");
     }
   };
 
@@ -46,7 +58,7 @@ const ProfileField = ({ label, value, colors, isLink }) => {
           ]}
         >
           <Text style={[styles.linkText, { color: colors.primary }]}>
-            {value}
+            {safeValue}
           </Text>
         </TouchableOpacity>
       ) : (
@@ -57,13 +69,14 @@ const ProfileField = ({ label, value, colors, isLink }) => {
           ]}
         >
           <Text style={[styles.fieldValue, { color: colors.text }]}>
-            {value}
+            {safeValue}
           </Text>
         </View>
       )}
     </View>
   );
 };
+
 export default function UserProfileView({ navigation, route }) {
   const { colors, isDarkMode, toggleTheme } = useTheme();
   const { userId, userName } = route.params || {};
@@ -76,29 +89,149 @@ export default function UserProfileView({ navigation, route }) {
     points: "",
   });
 
-  useEffect(() => {
-    const fetchProfile = async () => {
-      if (!userId) return;
+  const [userPosts, setUserPosts] = useState([]);
+  const [selectedProject, setSelectedProject] = useState(null);
+  const [currentUserName, setCurrentUserName] = useState("");
 
-      try {
-        const docRef = doc(db, "users", userId);
-        const docSnap = await getDoc(docRef);
+  const {
+    likedPosts,
+    commentsByPost,
+    isCommentsVisible,
+    commentText,
+    setCommentText,
+    activeCommentPost,
+    toggleLike,
+    sharePost,
+    openComments,
+    closeComments,
+    addComment,
+    loadLikes,
+    loadComments,
+  } = PostInteractions(currentUserName);
 
-        if (docSnap.exists()) {
-          setProfile(docSnap.data());
-        } else {
-          setProfile((prev) => ({
-            ...prev,
-            name: userName || "User",
-          }));
-        }
-      } catch (error) {
-        console.log("Error fetching profile:", error);
+  const fetchProfile = useCallback(async () => {
+    if (!userId) return;
+
+    try {
+      const docRef = doc(db, "users", userId);
+      const docSnap = await getDoc(docRef);
+
+      if (docSnap.exists()) {
+        const data = docSnap.data();
+
+        setProfile({
+          name: data.name || userName || "User",
+          github: data.github || "",
+          linkedin: data.linkedin || "",
+          bio: data.bio || "",
+          points: data.points || "",
+        });
+      } else {
+        setProfile({
+          name: userName || "User",
+          github: "",
+          linkedin: "",
+          bio: "",
+          points: "",
+        });
       }
-    };
+    } catch (error) {
+      console.log("Error fetching profile:", error);
+    }
+  }, [userId, userName]);
 
-    fetchProfile();
+  const fetchCurrentUserName = useCallback(async () => {
+  try {
+    const currentUser = auth.currentUser;
+    if (!currentUser) return;
+
+    const userRef = doc(db, "users", currentUser.uid);
+    const userSnap = await getDoc(userRef);
+
+    if (userSnap.exists()) {
+      setCurrentUserName(userSnap.data().name || "");
+    }
+  } catch (error) {
+    console.log("Error fetching current user name:", error);
+  }
+}, []);
+
+  const loadUserPosts = useCallback(async () => {
+    try {
+      const storedPosts = await AsyncStorage.getItem("posts");
+      const allPosts = storedPosts ? JSON.parse(storedPosts) : [];
+      const filteredPosts = allPosts.filter((post) => post.userId === userId);
+      setUserPosts(filteredPosts);
+    } catch (error) {
+      console.log("Error loading user posts:", error);
+    }
   }, [userId]);
+
+  useEffect(() => {
+    fetchProfile();
+    fetchCurrentUserName();
+  }, [fetchProfile, fetchCurrentUserName]);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchProfile();
+      fetchCurrentUserName();
+      loadUserPosts();
+      loadLikes();
+      loadComments();
+    }, [fetchProfile, fetchCurrentUserName, loadUserPosts, loadLikes, loadComments])
+  );
+
+  const renderHeader = () => (
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={styles.imageContainer}>
+        <View style={styles.imageWrapper}>
+          <Image
+            source={{ uri: "https://placedog.net/500/500" }}
+            style={styles.profileImage}
+          />
+        </View>
+      </View>
+
+      <ProfileField
+        label="Name"
+        value={profile.name || userName}
+        colors={colors}
+      />
+
+      <ProfileField
+        label="GitHub"
+        value={profile.github}
+        colors={colors}
+        isLink
+      />
+
+      <ProfileField
+        label="LinkedIn"
+        value={profile.linkedin}
+        colors={colors}
+        isLink
+      />
+
+      <ProfileField label="Bio" value={profile.bio} colors={colors} />
+
+      <ProfileField
+        label="Points"
+        value={profile.points}
+        colors={colors}
+      />
+
+      <Text style={[styles.sectionHeading, { color: colors.text }]}>
+        Projects
+      </Text>
+
+      {userPosts.length === 0 && (
+        <Text style={[styles.emptyText, { color: colors.subtext }]}>
+           {`${profile?.name || userName || "User"} hasn't posted any projects yet.`}
+        </Text>
+      )}
+    </View>
+  );
 
   return (
     <SafeAreaView
@@ -127,54 +260,46 @@ export default function UserProfileView({ navigation, route }) {
         </TouchableOpacity>
       </View>
 
-      <ScrollView
-        contentContainerStyle={[
-          styles.container,
-          { backgroundColor: colors.background },
-        ]}
-      >
-        <View style={styles.imageContainer}>
-          <View style={styles.imageWrapper}>
-            <Image
-              source={{ uri: "https://placedog.net/500/500" }}
-              style={styles.profileImage}
-            />
-          </View>
-        </View>
+      <FlatList
+        data={userPosts}
+        keyExtractor={(item) => item.id}
+        extraData={{ profile, userPosts, selectedProject }}
+        ListHeaderComponent={renderHeader()}
+        renderItem={({ item }) => (
+          <ProjectCard
+            item={item}
+            colors={colors}
+            onPress={() => setSelectedProject(item)}
+            onUserPress={null}
+            showActions={true}
+            liked={!!likedPosts[item.id]}
+            onLike={() => toggleLike(item.id)}
+            onShare={() => sharePost(item)}
+            onComment={() => openComments(item)}
+            showMenu={false}
+            disableAutoPlay={!!selectedProject}
+          />
+        )}
+        contentContainerStyle={{ paddingBottom: 40 }}
+        showsVerticalScrollIndicator={false}
+      />
 
-        <ProfileField
-          label="Name"
-          value={profile.name || userName}
-          colors={colors}
-        />
+      <ProjectDetailModal
+        visible={!!selectedProject}
+        project={selectedProject}
+        onClose={() => setSelectedProject(null)}
+        colors={colors}
+      />
 
-        <ProfileField
-          label="GitHub"
-          value={profile.github}
-          colors={colors}
-          isLink
-        />
-
-        <ProfileField
-          label="LinkedIn"
-          value={profile.linkedin}
-          colors={colors}
-          isLink
-        />
-
-        <ProfileField
-          label="Bio"
-          value={profile.bio}
-          colors={colors}
-        />
-
-        <ProfileField
-          label="Points"
-          value={profile.points}
-          colors={colors}
-        />
-
-      </ScrollView>
+      <CommentsModal
+        visible={isCommentsVisible}
+        onClose={closeComments}
+        comments={commentsByPost[activeCommentPost?.id] ?? []}
+        commentText={commentText}
+        setCommentText={setCommentText}
+        onSubmit={addComment}
+        colors={colors}
+      />
     </SafeAreaView>
   );
 }
@@ -196,7 +321,6 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
   },
   container: {
-    flexGrow: 1,
     padding: 20,
   },
   imageContainer: {
@@ -229,7 +353,18 @@ const styles = StyleSheet.create({
   fieldValue: {
     fontSize: 16,
   },
-  placeholder: {
+  linkText: {
     fontSize: 16,
+    textDecorationLine: "underline",
+  },
+  sectionHeading: {
+    fontSize: 22,
+    fontWeight: "800",
+    marginTop: 10,
+    marginBottom: 10,
+  },
+  emptyText: {
+    fontSize: 15,
+    marginBottom: 10,
   },
 });
