@@ -1,5 +1,6 @@
 import 'react-native-gesture-handler';
-import React, { useState, createContext, useContext } from 'react';
+import React, { useState, createContext, useContext, useEffect } from 'react';
+import { Dimensions } from 'react-native';
 import * as Linking from 'expo-linking';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationContainer } from '@react-navigation/native';
@@ -7,17 +8,23 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+// Firebase Imports
+import { auth } from "./firebaseConfig";
+import { onAuthStateChanged } from "firebase/auth";
+
+// Screen Imports
 import ProfileScreen from "./src/screens/ProfileScreen";
 import SignupScreen from "./src/screens/SignupScreen";
 import LoginScreen from "./src/screens/LoginScreen";
 import WelcomeScreen from "./src/screens/WelcomeScreen";
 import UserProfileView from "./src/screens/UserProfileView";
-import Project_Showcase from "./src/screens/ProjectShowcase"; // Import the separated screen
+import Project_Showcase from "./src/screens/ProjectShowcase"; 
 import EventsScreen from "./src/screens/EventsScreen";
 import Dashboard from "./src/screens/Dashboard";
+import Sign_Out from "./src/screens/SignOut"; // Ensure this file exists in src/screens/
 
 const Stack = createNativeStackNavigator();
-const drawer = createDrawerNavigator();
+const Drawer = createDrawerNavigator();
 
 // --- 1. THEME CONTEXT ---
 const ThemeContext = createContext();
@@ -25,7 +32,7 @@ const ThemeContext = createContext();
 const ThemeProvider = ({ children }) => {
   const [isDarkMode, setIsDarkMode] = useState(false);
 
-  React.useEffect(() => {
+  useEffect(() => {
     loadTheme();
   }, []);
 
@@ -74,8 +81,25 @@ const ThemeProvider = ({ children }) => {
 
 export const useTheme = () => useContext(ThemeContext);
 
-// --- MAIN APP EXPORT ---
+// --- 2. MAIN APP EXPORT ---
 export default function App() {
+  const [user, setUser] = useState(null);
+  const [initializing, setInitializing] = useState(true);
+
+  // Persistence Listener - This handles staying logged in
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      // We only log them in if they exist and have verified their email
+      if (currentUser && currentUser.emailVerified) {
+        setUser(currentUser);
+      } else {
+        setUser(null);
+      }
+      if (initializing) setInitializing(false);
+    });
+    return unsubscribe;
+  }, [initializing]);
+
   const linking = {
     prefixes: [Linking.createURL('/')],
     config: {
@@ -89,33 +113,43 @@ export default function App() {
     },
   };
 
+  if (initializing) return null; // Show splash/nothing while checking auth status
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider>
         <NavigationContainer linking={linking}>
-          <Stack.Navigator initialRouteName="Welcome" screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="Welcome" component={WelcomeScreen}/>
-            <Stack.Screen name="Signup" component={SignupScreen} />
-            <Stack.Screen name="Login" component={LoginScreen} />
-
-            <Stack.Screen name="Main">
-              {() => (
-                <drawer.Navigator 
-                  initialRouteName="Project Showcase"
-                  screenOptions={{
-                    headerShown: false,
-                    drawerStyle: { width: 240 },
-                  }}
-                >
-                  <drawer.Screen name="Project Showcase" component={Project_Showcase} />
-                  <drawer.Screen name="My Profile" component={ProfileScreen} />
-                  <drawer.Screen name="Events" component={EventsScreen} />
-                  <drawer.Screen name="Dashboard" component={Dashboard} />
-                </drawer.Navigator>
-              )}
-            </Stack.Screen>
-
-            <Stack.Screen name="UserProfileView" component={UserProfileView} />
+          <Stack.Navigator screenOptions={{ headerShown: false }}>
+            {user ? (
+              // --- LOGGED IN FLOW ---
+              <>
+                <Stack.Screen name="Main">
+                  {() => (
+                    <Drawer.Navigator 
+                      initialRouteName="Project Showcase"
+                      screenOptions={{
+                        headerShown: false,
+                        drawerStyle: { width: 240 },
+                      }}
+                    >
+                      <Drawer.Screen name="Project Showcase" component={Project_Showcase} />
+                      <Drawer.Screen name="My Profile" component={ProfileScreen} />
+                      <Drawer.Screen name="Events" component={EventsScreen} />
+                      <Drawer.Screen name="Dashboard" component={Dashboard} />
+                      <Drawer.Screen name="Sign Out" component={Sign_Out} />
+                    </Drawer.Navigator>
+                  )}
+                </Stack.Screen>
+                <Stack.Screen name="UserProfileView" component={UserProfileView} />
+              </>
+            ) : (
+              // --- LOGGED OUT FLOW ---
+              <>
+                <Stack.Screen name="Welcome" component={WelcomeScreen}/>
+                <Stack.Screen name="Signup" component={SignupScreen} />
+                <Stack.Screen name="Login" component={LoginScreen} />
+              </>
+            )}
           </Stack.Navigator>
         </NavigationContainer>
       </ThemeProvider>
