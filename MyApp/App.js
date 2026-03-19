@@ -38,6 +38,7 @@ import SignupScreen from "./src/screens/SignupScreen";
 import LoginScreen from "./src/screens/LoginScreen";
 import WelcomeScreen from "./src/screens/WelcomeScreen";
 import UserProfileView from "./src/screens/UserProfileView";
+import SearchScreen  from './src/screens/SearchScreen';
 
 import ProjectCard from "./src/components/ProjectCard";
 import ProjectDetailModal from "./src/components/ProjectDetailModal";
@@ -346,6 +347,14 @@ useFocusEffect(
       <Ionicons name="add" size={32} color="white" />
     </TouchableOpacity>
 
+    {/* Search Button*/}
+    <TouchableOpacity 
+      style={[styles.searchFab, { backgroundColor: colors.card }]} 
+      onPress={() => navigation.navigate("Search", { posts })}
+    >
+      <Ionicons name="search" size={26} color={colors.text} />
+    </TouchableOpacity>
+
     {/* --- PROJECT DETAIL VIEW --- */}
     <ProjectDetailModal
         visible={!!selectedProject}
@@ -513,7 +522,7 @@ export default function App() {
               </drawer.Navigator>
             )}
           </Stack.Screen>
-
+          <Stack.Screen name="Search" component={SearchScreen} />
           <Stack.Screen name="UserProfileView" component={UserProfileView} />
         </Stack.Navigator>
       </NavigationContainer>
@@ -597,5 +606,16 @@ const styles = StyleSheet.create({
   submitText: {
     color: 'white',
     fontWeight: 'bold',
+  },
+  searchFab: {
+    position: 'absolute',
+    bottom: 40,
+    left: 25,
+    width: 60,
+    height: 60,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 8,
   },
 });
