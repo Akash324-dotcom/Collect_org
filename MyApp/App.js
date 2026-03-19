@@ -496,115 +496,79 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  mainContainer: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingBottom: 15,
-    borderBottomWidth: 0.5,
-  },
-  headerBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  fab: {
-    position: 'absolute',
-    bottom: 40,
-    right: 25,
-    width: 60,
-    height: 60,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-    elevation: 8,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-  },
-  glassOverlay: { 
+ mainContainer: { flex: 1 },
+ header: {
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  paddingHorizontal: 20,
+  paddingBottom: 15,
+  borderBottomWidth: 0.5,
+ },
+ headerBtn: {
+  width: 40,
+  height: 40,
+  borderRadius: 20,
+  justifyContent: 'center',
+  alignItems: 'center',
+ },
+ fab: {
+  position: 'absolute',
+  bottom: 40,
+  right: 25,
+  width: 60,
+  height: 60,
+  borderRadius: 20,
+  justifyContent: 'center',
+  alignItems: 'center',
+  elevation: 8,
+  shadowOffset: { width: 0, height: 4 },
+  shadowOpacity: 0.3,
+  shadowRadius: 8,
+ },
+
+ // Form Styles
+ glassOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' },
+ modernForm: { borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 25, height: height * 0.8 },
+ formTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 25 },
+ modalTitle: { fontSize: 22, fontWeight: '800' },
+ mediaRow: { flexDirection: 'row', gap: 15 },
+ mediaBtn: { flex: 1, height: 80, borderRadius: 18, justifyContent: 'center', alignItems: 'center' },
+ mediaBtnText: { marginTop: 8, fontSize: 12, fontWeight: '600' },
+ modernPreview: { height: 150, borderRadius: 18, overflow: 'hidden', marginTop: 15 },
+ removeMedia: { position: 'absolute', top: 10, right: 10, backgroundColor: 'rgba(255,0,0,0.8)', padding: 8, borderRadius: 10 },
+ modernInput: { borderRadius: 18, padding: 18, marginTop: 15, fontSize: 16 },
+ primaryBtn: { height: 60, borderRadius: 20, justifyContent: 'center', alignItems: 'center', marginTop: 30 },
+ primaryBtnText: { color: 'white', fontSize: 17, fontWeight: '700' },
+
+  modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.7)', 
-    justifyContent: 'flex-end' 
+    backgroundColor: 'rgba(0,0,0,0.5)', // Dim the background
+    justifyContent: 'flex-end',         // Pull content to bottom
   },
-  modernForm: { 
-    borderTopLeftRadius: 30, 
-    borderTopRightRadius: 30, 
-    padding: 25, 
-    height: 
-    height * 0.8 
+  modalContent: {
+    height: height * 0.75,              // Set a specific height (e.g., 75%)
+    backgroundColor: 'white',           // Use a solid color (or colors.card for dark mode)
+    borderTopLeftRadius: 25,
+    borderTopRightRadius: 25,
+    padding: 20,
   },
-  formTop: { 
-    flexDirection: 'row', 
-    justifyContent: 'space-between', 
-    alignItems: 'center', 
-    marginBottom: 25 
+  input: {
+    borderWidth: 1,
+    borderColor: '#ddd',
+    borderRadius: 10,
+    padding: 10,
+    fontSize: 14,
+    backgroundColor: '#fafafa',
   },
-  modalTitle: { 
-    fontSize: 22, 
-    fontWeight: '800' 
+  submitBtn: {
+    backgroundColor: '#6366f1',
+    padding: 15,
+    borderRadius: 12,
+    alignItems: 'center',
   },
-  mediaRow: { 
-    flexDirection: 'row', 
-    gap: 15 
+  submitText: {
+    color: 'white',
+    fontWeight: 'bold',
   },
-  mediaBtn: { 
-    flex: 1, 
-    height: 80, 
-    borderRadius: 18, 
-    justifyContent: 'center', 
-    alignItems: 'center' 
-  },
-  mediaBtnText: { 
-    marginTop: 8, 
-    fontSize: 12, 
-    fontWeight: '600' 
-  },
-  modernPreview: { 
-    height: 150, 
-    borderRadius: 18, 
-    overflow: 'hidden', 
-    marginTop: 15 
-  },
-  removeMedia: { 
-    position: 'absolute', 
-    top: 10, 
-    right: 10, 
-    backgroundColor: 'rgba(255,0,0,0.8)', 
-    padding: 8, 
-    borderRadius: 10 
-  },
-  modernInput: { 
-    borderRadius: 18, 
-    padding: 18, 
-    marginTop: 15, 
-    fontSize: 16 
-  },
-  primaryBtn: { 
-    height: 60, 
-    borderRadius: 20, 
-    justifyContent: 'center', 
-    alignItems: 'center', 
-    marginTop: 30 
-  },
-  primaryBtnText: { 
-    color: 'white', 
-    fontSize: 17, 
-    fontWeight: '700' 
-  },
-  deleteOverlay: { 
-    flex: 1, 
-    backgroundColor: "rgba(0,0,0,0.4)", 
-    justifyContent: "center", 
-    alignItems: "center" 
-  },
-  deleteModal: { 
-    padding: 20, 
-    borderRadius: 15, 
-    width: 200 
-  }
 });
