@@ -21,7 +21,7 @@ import UserProfileView from "./src/screens/UserProfileView";
 import Project_Showcase from "./src/screens/ProjectShowcase"; 
 import EventsScreen from "./src/screens/EventsScreen";
 import Dashboard from "./src/screens/Dashboard";
-import Sign_Out from "./src/screens/SignOut"; // Ensure this file exists in src/screens/
+import Sign_Out from "./src/screens/SignOut";
 
 const Stack = createNativeStackNavigator();
 const Drawer = createDrawerNavigator();
@@ -86,10 +86,9 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [initializing, setInitializing] = useState(true);
 
-  // Persistence Listener - This handles staying logged in
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      // We only log them in if they exist and have verified their email
+      // If user exists and is verified, we log them in
       if (currentUser && currentUser.emailVerified) {
         setUser(currentUser);
       } else {
@@ -105,15 +104,15 @@ export default function App() {
     config: {
       screens: {
         "Main": {
-            screens: {
-                "Project Showcase": "post/:id",
-            }
+          screens: {
+            "Project Showcase": "post/:id",
+          }
         }
       },
     },
   };
 
-  if (initializing) return null; // Show splash/nothing while checking auth status
+  if (initializing) return null; 
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -121,7 +120,7 @@ export default function App() {
         <NavigationContainer linking={linking}>
           <Stack.Navigator screenOptions={{ headerShown: false }}>
             {user ? (
-              // --- LOGGED IN FLOW ---
+              // --- APP FLOW (USER LOGGED IN) ---
               <>
                 <Stack.Screen name="Main">
                   {() => (
@@ -143,7 +142,7 @@ export default function App() {
                 <Stack.Screen name="UserProfileView" component={UserProfileView} />
               </>
             ) : (
-              // --- LOGGED OUT FLOW ---
+              // --- AUTH FLOW (USER LOGGED OUT) ---
               <>
                 <Stack.Screen name="Welcome" component={WelcomeScreen}/>
                 <Stack.Screen name="Signup" component={SignupScreen} />

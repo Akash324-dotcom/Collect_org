@@ -21,8 +21,9 @@ export default function LoginScreen({ navigation }) {
       if (!userCredential.user.emailVerified) {
         await signOut(auth); // Log them back out
         Alert.alert("Verify Email", "Please verify your email before logging in.");
+        return;
       }
-      navigation.replace("Main")
+      // navigation.replace("Main")
     } catch (error) {
       Alert.alert("Login failed", error.message);
     } finally {
