@@ -159,7 +159,7 @@ export default function Project_Showcase({ navigation, route }) {
       userId: auth.currentUser?.uid,
       location: 'Halifax, NS',
       videoUri: selectedVideo,
-      photos: selectedPhotos, // Save optional photos
+      photos: selectedPhotos,
       description: description,
       languages: techStack.split(',').map(s => s.trim()),
       timestamp: new Date().toISOString(),
