@@ -27,7 +27,7 @@ export default function SearchScreen({ route, navigation }) {
   const [selectedProject, setSelectedProject] = useState(null);
   const [currentUserName, setCurrentUserName] = useState("");
 
-  // 🔥 Post interactions hook
+  // Post interactions hook
   const {
     likedPosts,
     commentsByPost,
@@ -44,7 +44,7 @@ export default function SearchScreen({ route, navigation }) {
     loadComments,
   } = PostInteractions(currentUserName);
 
-  // ✅ Load current user name
+  // Load current user name
   React.useEffect(() => {
     const loadCurrentUserName = async () => {
       try {
@@ -62,7 +62,7 @@ export default function SearchScreen({ route, navigation }) {
     loadCurrentUserName();
   }, []);
 
-  // ✅ Reload likes/comments when screen opens
+  // Reload likes/comments when screen opens
   useFocusEffect(
     React.useCallback(() => {
       loadLikes();
@@ -70,7 +70,6 @@ export default function SearchScreen({ route, navigation }) {
     }, [loadLikes, loadComments])
   );
 
-  // 🔍 Filter logic
   const filteredPosts = posts.filter((post) => {
     const text = query.toLowerCase();
 
@@ -130,10 +129,10 @@ export default function SearchScreen({ route, navigation }) {
             item={item}
             colors={colors}
 
-            // ✅ CLICKABLE POST
+            // CLICKABLE POST
             onPress={() => setSelectedProject(item)}
 
-            // ✅ ENABLE ACTIONS
+            // ENABLE ACTIONS
             showActions={true}
 
             liked={!!likedPosts[item.id]}
@@ -160,7 +159,7 @@ export default function SearchScreen({ route, navigation }) {
         showsVerticalScrollIndicator={false}
       />
 
-      {/* 🔥 Project Modal */}
+      {/* Project Modal */}
       <ProjectDetailModal
         visible={!!selectedProject}
         project={selectedProject}
@@ -168,7 +167,7 @@ export default function SearchScreen({ route, navigation }) {
         colors={colors}
       />
 
-      {/* 🔥 Comments Modal */}
+      {/* Comments Modal */}
       <CommentsModal
         visible={isCommentsVisible}
         onClose={closeComments}
