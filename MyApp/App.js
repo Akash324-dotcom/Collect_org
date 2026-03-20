@@ -22,6 +22,7 @@ import Project_Showcase from "./src/screens/ProjectShowcase";
 import EventsScreen from "./src/screens/EventsScreen";
 import Dashboard from "./src/screens/Dashboard";
 import Sign_Out from "./src/screens/SignOut";
+import SearchScreen  from './src/screens/SearchScreen';
 
 const Stack = createNativeStackNavigator();
 const Drawer = createDrawerNavigator();
@@ -136,9 +137,16 @@ export default function App() {
                       <Drawer.Screen name="Events" component={EventsScreen} />
                       <Drawer.Screen name="Dashboard" component={Dashboard} />
                       <Drawer.Screen name="Sign Out" component={Sign_Out} />
+                      <Drawer.Screen 
+                        name="Search" 
+                        component={SearchScreen}
+                        options={{ drawerItemStyle: { display: 'none' } }}
+                      />
                     </Drawer.Navigator>
                   )}
                 </Stack.Screen>
+
+                <Stack.Screen name="Search" component={SearchScreen} />
                 <Stack.Screen name="UserProfileView" component={UserProfileView} />
               </>
             ) : (
