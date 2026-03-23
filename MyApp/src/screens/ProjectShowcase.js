@@ -12,7 +12,6 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
-  TouchableWithoutFeedback,
   Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -32,7 +31,8 @@ import Animated, {
   Layout, 
   useSharedValue, 
   useAnimatedStyle, 
-  withSpring 
+  withSpring,
+  useAnimatedScrollHandler
 } from 'react-native-reanimated';
 
 import { useTheme } from '../../App'; 
@@ -41,7 +41,7 @@ import ProjectDetailModal from "../components/ProjectDetailModal";
 import CommentsModal from "../components/CommentsModal";
 import PostInteractions from "../components/PostInteractions";
 
-const { height } = Dimensions.get('window');
+const { height, width } = Dimensions.get('window');
 
 const INITIAL_POSTS = [
   {
@@ -70,9 +70,10 @@ export default function Project_Showcase({ navigation, route }) {
   const [selectedPhotos, setSelectedPhotos] = useState([]);
   const [currentUserName, setCurrentUserName] = useState("");
 
-  // FAB Animation Logic
+  // --- ANIMATION VALUES ---
   const fabScale = useSharedValue(0);
-  
+  const scrollY = useSharedValue(0);
+
   const {
     likedPosts,
     commentsByPost,
@@ -89,6 +90,26 @@ export default function Project_Showcase({ navigation, route }) {
     loadComments,
   } = PostInteractions(currentUserName);
 
+  // 2. SCROLL HANDLER (Capture scroll position for parallax)
+  const scrollHandler = useAnimatedScrollHandler((event) => {
+    scrollY.value = event.contentOffset.y;
+  });
+
+  // 3. PARALLAX BLOB STYLES
+  const blob1Style = useAnimatedStyle(() => ({
+    transform: [
+        { translateY: -scrollY.value * 0.15 }, 
+        { translateX: scrollY.value * 0.05 }
+    ],
+  }));
+
+  const blob2Style = useAnimatedStyle(() => ({
+    transform: [
+        { translateY: -scrollY.value * 0.3 }, 
+        { translateX: -scrollY.value * 0.1 }
+    ],
+  }));
+
   useEffect(() => {
     const loadCurrentUserName = async () => {
       try {
@@ -102,8 +123,7 @@ export default function Project_Showcase({ navigation, route }) {
       }
     };
     loadCurrentUserName();
-    // Pop the FAB in
-    fabScale.value = withSpring(1, { friction: 4 });
+    fabScale.value = withSpring(1, { damping: 12 });
   }, []);
 
   useFocusEffect(
@@ -155,19 +175,11 @@ export default function Project_Showcase({ navigation, route }) {
     setIsPostModalVisible(false);
   };
 
-  const deletePost = async (id) => {
-    const updatedPosts = posts.filter(post => post.id !== id);
-    setPosts(updatedPosts);
-    await savePosts(updatedPosts);
-    setMenuVisible(false);
-  };
-
   const animatedFabStyle = useAnimatedStyle(() => ({
     transform: [{ scale: fabScale.value }]
   }));
 
   const renderItem = ({ item, index }) => (
-    // 2. Animated Entry for each Card
     <Animated.View 
       entering={FadeInDown.delay(index * 100).springify()} 
       layout={Layout.springify()}
@@ -202,173 +214,203 @@ export default function Project_Showcase({ navigation, route }) {
     </Animated.View>
   );
 
+  const recordVideo = async () => {
+    const result = await ImagePicker.launchCameraAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Videos,
+      allowsEditing: true,
+      quality: 1,
+    });
+    if (!result.canceled) setSelectedVideo(result.assets[0].uri);
+  };
+
+  const pickVideoFromLibrary = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Videos,
+      allowsEditing: true,
+      quality: 1,
+    });
+    if (!result.canceled) setSelectedVideo(result.assets[0].uri);
+  };
+
+  const pickPhotos = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsMultipleSelection: true,
+      selectionLimit: 5,
+    });
+    if (!result.canceled) setSelectedPhotos(result.assets.map(a => a.uri));
+  };
+
   return (
-    <SafeAreaView style={[styles.mainContainer, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => navigation.openDrawer()} style={styles.headerBtn}>
-          <Ionicons name="menu-outline" size={30} color={colors.text} />
-        </TouchableOpacity>
+    <View style={{ flex: 1, backgroundColor: isDarkMode ? '#000' : '#fff' }}>
+      <StatusBar style={isDarkMode ? "light" : "dark"} />
 
-        <Svg width="120" height="40" viewBox="0 0 550 130">
-          {/* Logo Paths omitted for brevity - Keep yours exactly as they were */}
-          <Path fill={colors.text} d="M8.4,71.43c0-24.46,19.43-43.37,44.15-43.37..." />
-          <Rect fill={colors.text} x="179.88" y="13.52" width="22.2" height="99.61" rx="3.55" />
-        </Svg>
-
-        <TouchableOpacity onPress={toggleTheme} style={styles.headerBtn}>
-          <Ionicons name={isDarkMode ? "sunny" : "moon"} size={24} color={colors.primary} />
-        </TouchableOpacity>
-      </View>
-
-      <FlatList
-        data={posts} 
-        renderItem={renderItem}
-        keyExtractor={item => item.id}
-        contentContainerStyle={{ paddingBottom: 120, paddingTop: 10 }}
-        showsVerticalScrollIndicator={false}
-      />
-
-      {/* 3. Animated FAB */}
-      <Animated.View style={[styles.fabContainer, animatedFabStyle]}>
-        <TouchableOpacity 
-            style={[styles.fab, { backgroundColor: colors.primary, shadowColor: colors.primary }]} 
-            onPress={() => setIsPostModalVisible(true)}
-        >
-          <Ionicons name="add" size={32} color="white" />
-        </TouchableOpacity>
-      </Animated.View>
-
-<<<<<<< HEAD
-      {/* Modals remain the same logic-wise */}
-=======
-      {/* Search button */}
-      <TouchableOpacity 
+      {/* 4. PARALLAX BACKGROUND BLOBS */}
+      <Animated.View 
         style={[
-          styles.searchFab, 
-          { backgroundColor: colors.accent, shadowColor: colors.accent }
+            styles.bgBlob, 
+            blob1Style, 
+            { backgroundColor: colors.primary, opacity: isDarkMode ? 0.12 : 0.08 }
         ]} 
-        onPress={() => navigation.navigate("Search", { posts })}
-      >
-        <Ionicons name="search" size={26} color="white" />
-      </TouchableOpacity>
+      />
+      <Animated.View 
+        style={[
+            styles.bgBlob2, 
+            blob2Style, 
+            { backgroundColor: colors.accent, opacity: isDarkMode ? 0.1 : 0.06 }
+        ]} 
+      />
 
->>>>>>> eaf3902c752d2836e6c9100d6d61feabaedfe865
-      <ProjectDetailModal
-          visible={!!selectedProject}
-          project={selectedProject}
-          onClose={() => setSelectedProject(null)}
+      <SafeAreaView style={styles.mainContainer}>
+        
+        {/* Header */}
+        <View style={[styles.header, { borderBottomColor: isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)' }]}>
+          <TouchableOpacity onPress={() => navigation.openDrawer()} style={styles.headerBtn}>
+            <Ionicons name="menu-outline" size={30} color={colors.text} />
+          </TouchableOpacity>
+
+          <Svg width="120" height="40" viewBox="0 0 550 130">
+             <Path fill={colors.text} d="M8.4,71.43c0-24.46,19.43-43.37,44.15-43.37,15.66,0,29.05,7.21,36.68,19.58.87,1.42.42,3.28-.99,4.15l-5.11,3.14c-1.66,1.02-3.86.33-4.59-1.47-3.66-9.04-12.37-16.12-27.04-16.12-16.91,0-29.31,13.17-29.31,34.1s10.38,34.23,30.44,34.23c14.72,0,22.51-7.61,25.6-15.63.72-1.87,2.93-2.65,4.64-1.6l5.02,3.08c1.42.87,1.87,2.73,1,4.14-7.29,11.76-21.13,19.15-36.25,19.15-25.33,0-44.24-19.08-44.24-43.37Z" />
+             <Path fill={colors.text} d="M87.23,71.58c0-24.37,18.91-43.37,44.24-43.37s44.24,19,44.24,43.37-18.91,43.37-44.24,43.37-44.24-19-44.24-43.37ZM131.47,102.8c17.68,0,25.45-16.78,25.45-31.22s-6.16-31.22-25.45-31.22c-18.22,0-25.45,16.78-25.45,31.22s7.43,31.22,25.45,31.22Z" />
+             <Path fill={colors.text} d="M368.92,28.22c16.4,0,29.79,6.62,37.36,18.81.94,1.52.49,3.52-1,4.51l-16.2,10.8c-1.92,1.28-4.51.37-5.26-1.81-1.94-5.73-6.05-10.42-14.31-10.42-11.63,0-14.66,12.38-14.66,21.4,0,9.8,2.6,21.57,15.01,21.57,8.31,0,11.88-5.49,13.54-10.71.72-2.26,3.4-3.19,5.34-1.83l16.36,11.46c1.84,1.29,2.31,3.85,1.01,5.68-7.5,10.58-20.72,17.19-37.12,17.19-26.71,0-45.62-18.74-45.62-43.37s18.65-43.28,45.54-43.28Z" />
+             <Path fill={colors.text} d="M409.58,29.87V13.77c0-1.45,1.17-2.62,2.62-2.62h26.08c1.45,0,2.62,1.17,2.62,2.62v17.85c0,2.72,2.21,4.93,4.93,4.93h17.31c1.32,0,2.4,1.07,2.4,2.4v21.4c0,1.32-1.07,2.4-2.4,2.4h-21.02v12.84c0,8.33,4.16,11.02,10.58,11.02,3.7,0,7.45-.59,10.82-1.57,1.89-.55,3.81.79,3.94,2.76l1.33,19.82c.09,1.31-.67,2.53-1.87,3.05-5.06,2.19-13.64,4.22-22.1,4.22-19.86,0-35.13-8.85-35.13-33.74v-25.07l-.09-26.19Z" />
+             <Path fill="#6366f1" d="M481.92,93.62c6.07,0,10.67,4.77,10.67,10.67s-4.6,10.58-10.67,10.58-10.58-4.68-10.58-10.58,4.51-10.67,10.58-10.67Z" />
+             <Path fill={colors.text} d="M278.22,28.13c20.47,0,41.63,12.84,41.63,40.68,0,1.97-.11,4.06-.33,6.2-.2,2-1.9,3.51-3.91,3.51h-52.74c0,8.51,5.71,19.23,18.39,19.23,8.98,0,14.63-7.27,17.4-13.19.69-1.48,2.6-1.9,3.83-.82l14.77,12.99c-6.33,10.06-19.43,18.13-36.34,18.13-26.46,0-44.76-18.04-44.76-43.37s17-43.37,42.07-43.37ZM266.16,61.29h25.12c1.88,0,3.32-1.69,2.99-3.55-1.02-5.74-4.67-14.06-15.27-14.06-11.47,0-14.93,8.4-15.84,14.11-.29,1.84,1.14,3.5,3,3.5Z" />
+             <Rect fill={colors.text} x="179.88" y="13.52" width="22.2" height="99.61" rx="3.55" />
+             <Rect fill={colors.text} x="210.03" y="13.52" width="22.2" height="99.61" rx="3.55" />
+          </Svg>
+
+          <TouchableOpacity onPress={toggleTheme} style={styles.headerBtn}>
+            <Ionicons name={isDarkMode ? "sunny" : "moon"} size={24} color={colors.primary} />
+          </TouchableOpacity>
+        </View>
+
+        {/* 5. Main List with Scroll Event */}
+        <Animated.FlatList
+          onScroll={scrollHandler}
+          scrollEventThrottle={16}
+          data={posts} 
+          renderItem={renderItem}
+          keyExtractor={item => item.id}
+          contentContainerStyle={{ paddingBottom: 120, paddingTop: 10 }}
+          showsVerticalScrollIndicator={false}
+          style={{ backgroundColor: 'transparent' }}
+        />
+
+        {/* Animated FAB */}
+        <Animated.View style={[styles.fabContainer, animatedFabStyle]}>
+          <TouchableOpacity 
+              style={[styles.fab, { backgroundColor: colors.primary, shadowColor: colors.primary }]} 
+              onPress={() => setIsPostModalVisible(true)}
+          >
+            <Ionicons name="add" size={32} color="white" />
+          </TouchableOpacity>
+        </Animated.View>
+
+        {/* Modals Logic */}
+        <ProjectDetailModal
+            visible={!!selectedProject}
+            project={selectedProject}
+            onClose={() => setSelectedProject(null)}
+            colors={colors}
+        />
+        <CommentsModal
+          visible={isCommentsVisible}
+          onClose={closeComments}
+          comments={commentsByPost[activeCommentPost?.id] ?? []}
+          commentText={commentText}
+          setCommentText={setCommentText}
+          onSubmit={addComment}
           colors={colors}
-      />
-
-      <CommentsModal
-        visible={isCommentsVisible}
-        onClose={closeComments}
-        comments={commentsByPost[activeCommentPost?.id] ?? []}
-        commentText={commentText}
-        setCommentText={setCommentText}
-        onSubmit={addComment}
-        colors={colors}
-      />
-      
-      {/* Post Creation Modal - Logic remains same */}
-      <Modal visible={isPostModalVisible} animationType="slide" transparent={true}>
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-          <View style={styles.glassOverlay}>
-            <View style={[styles.modernForm, { backgroundColor: colors.card }]}>
-                {/* Form Content */}
-                <Text style={[styles.modalTitle, { color: colors.text }]}>Share Project</Text>
-                {/* ... Rest of your inputs ... */}
-                <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: colors.primary }]} onPress={handleAddNewPost}>
-                  <Text style={styles.primaryBtnText}>Publish Showcase</Text>
-                </TouchableOpacity>
-            </View>
-<<<<<<< Updated upstream
-
-            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-              <Text style={[styles.videoHeading, { color: colors.text}]}>Select your Demo Video</Text>
-              <View style={styles.mediaRow}>
-                <TouchableOpacity style={[styles.mediaBtn, { backgroundColor: colors.inputBg }]} onPress={recordVideo}>
-                  <Ionicons name="camera" size={24} color={colors.primary} />
-                  <Text style={[styles.mediaBtnText, { color: colors.text }]}>Camera</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={[styles.mediaBtn, { backgroundColor: colors.inputBg }]} onPress={pickVideoFromLibrary}>
-                  <Ionicons name="videocam" size={24} color={colors.primary} />
-                  <Text style={[styles.mediaBtnText, { color: colors.text }]}>Library</Text>
-                </TouchableOpacity>
-              </View>
-
-              {selectedVideo && (
-                <View style={styles.modernPreview}>
-                  <Video source={{ uri: selectedVideo }} style={{ flex: 1 }} resizeMode={ResizeMode.CONTAIN} />
-                  <TouchableOpacity style={styles.removeMedia} onPress={() => setSelectedVideo(null)}>
-                    <Ionicons name="trash" size={18} color="white" />
+        />
+        
+        {/* Creation Modal */}
+        <Modal visible={isPostModalVisible} animationType="slide" transparent={true}>
+          <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+            <View style={styles.glassOverlay}>
+              <View style={[styles.modernForm, { backgroundColor: colors.card }]}>
+                <View style={styles.formTop}>
+                  <Text style={[styles.modalTitle, { color: colors.text }]}>Share Project</Text>
+                  <TouchableOpacity onPress={() => setIsPostModalVisible(false)}>
+                    <Ionicons name="close" size={28} color={colors.subtext} />
                   </TouchableOpacity>
                 </View>
-              )}
 
-              <Text style={[styles.pictureHeading, { color: colors.text}]}>Select Pictures (Optional)</Text>
-
-              <View style={styles.mediaRow}>
-                <TouchableOpacity style={[styles.mediaBtn, { backgroundColor: colors.inputBg }]} onPress={pickPhotos}>
-                    <Ionicons name="images" size={24} color={colors.primary} />
-                    <Text style={[styles.mediaBtnText, { color: colors.text }]}>Add Photos</Text>
-                </TouchableOpacity>
-                </View>
-                
-                {selectedPhotos.length > 0 && (
-                <ScrollView horizontal style={{ marginTop: 10 }}>
-                    {selectedPhotos.map((uri, index) => (
-                    <View key={index} style={styles.photoPreviewThumbnail}>
-                        <Image source={{ uri }} style={styles.thumbnailImage} />
-                        <TouchableOpacity 
-                        style={styles.removePhotoBadge} 
-                        onPress={() => setSelectedPhotos(selectedPhotos.filter((_, i) => i !== index))}
-                        >
-                        <Ionicons name="close-circle" size={20} color="red" />
-                        </TouchableOpacity>
+                <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                  <Text style={[styles.videoHeading, { color: colors.text }]}>Select your Demo Video</Text>
+                  <View style={styles.mediaRow}>
+                    <TouchableOpacity style={[styles.mediaBtn, { backgroundColor: colors.inputBg }]} onPress={recordVideo}>
+                      <Ionicons name="camera" size={24} color={colors.primary} />
+                      <Text style={[styles.mediaBtnText, { color: colors.text }]}>Camera</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={[styles.mediaBtn, { backgroundColor: colors.inputBg }]} onPress={pickVideoFromLibrary}>
+                      <Ionicons name="videocam" size={24} color={colors.primary} />
+                      <Text style={[styles.mediaBtnText, { color: colors.text }]}>Library</Text>
+                    </TouchableOpacity>
+                  </View>
+                  {selectedVideo && (
+                    <View style={styles.modernPreview}>
+                      <Video source={{ uri: selectedVideo }} style={{ flex: 1 }} resizeMode={ResizeMode.CONTAIN} />
+                      <TouchableOpacity style={styles.removeMedia} onPress={() => setSelectedVideo(null)}>
+                        <Ionicons name="trash" size={18} color="white" />
+                      </TouchableOpacity>
                     </View>
-                    ))}
+                  )}
+                  <Text style={[styles.pictureHeading, { color: colors.text }]}>Select Pictures (Optional)</Text>
+                  <View style={styles.mediaRow}>
+                    <TouchableOpacity style={[styles.mediaBtn, { backgroundColor: colors.inputBg }]} onPress={pickPhotos}>
+                      <Ionicons name="images" size={24} color={colors.primary} />
+                      <Text style={[styles.mediaBtnText, { color: colors.text }]}>Add Photos</Text>
+                    </TouchableOpacity>
+                  </View>
+                  {selectedPhotos.length > 0 && (
+                    <ScrollView horizontal style={{ marginTop: 10 }}>
+                      {selectedPhotos.map((uri, index) => (
+                        <View key={index} style={styles.photoPreviewThumbnail}>
+                          <Image source={{ uri }} style={styles.thumbnailImage} />
+                          <TouchableOpacity 
+                            style={styles.removePhotoBadge} 
+                            onPress={() => setSelectedPhotos(selectedPhotos.filter((_, i) => i !== index))}
+                          >
+                            <Ionicons name="close-circle" size={20} color="red" />
+                          </TouchableOpacity>
+                        </View>
+                      ))}
+                    </ScrollView>
+                  )}
+                  <TextInput 
+                    style={[styles.modernInput, { backgroundColor: colors.inputBg, color: colors.text }]} 
+                    placeholder="Tell us about your project..." 
+                    placeholderTextColor={colors.subtext}
+                    multiline 
+                    value={description} 
+                    onChangeText={setDescription} 
+                  />
+                  <TextInput 
+                    style={[styles.modernInput, { backgroundColor: colors.inputBg, color: colors.text }]} 
+                    placeholder="Stack (React, Firebase, etc.)" 
+                    placeholderTextColor={colors.subtext}
+                    value={techStack} 
+                    onChangeText={setTechStack} 
+                  />
+                  <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: colors.primary }]} onPress={handleAddNewPost}>
+                    <Text style={styles.primaryBtnText}>Publish Showcase</Text>
+                  </TouchableOpacity>
                 </ScrollView>
-                )}
-
-              <TextInput 
-                style={[styles.modernInput, { backgroundColor: colors.inputBg, color: colors.text }]} 
-                placeholder="Tell us about your project..." 
-                placeholderTextColor={colors.subtext}
-                multiline 
-                value={description} 
-                onChangeText={setDescription} 
-              />
-
-              <TextInput 
-                style={[styles.modernInput, { backgroundColor: colors.inputBg, color: colors.text }]} 
-                placeholder="Stack (React, Firebase, etc.)" 
-                placeholderTextColor={colors.subtext}
-                value={techStack} 
-                onChangeText={setTechStack} 
-              />
-
-              <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: colors.primary }]} onPress={handleAddNewPost}>
-                <Text style={styles.primaryBtnText}>Publish Showcase</Text>
-              </TouchableOpacity>
-            </ScrollView>
-=======
->>>>>>> Stashed changes
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
-
-      <StatusBar style={isDarkMode ? "light" : "dark"} />
-    </SafeAreaView>
+              </View>
+            </View>
+          </KeyboardAvoidingView>
+        </Modal>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  mainContainer: { flex: 1 },
+  mainContainer: { flex: 1, backgroundColor: 'transparent' },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
     paddingHorizontal: 20,
     paddingBottom: 15,
     borderBottomWidth: 0.5,
@@ -386,37 +428,45 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 8,
   },
-  searchFab: {
+  // --- PARALLAX BLOB STYLES ---
+  bgBlob: {
     position: 'absolute',
-    bottom: 40,
-    left: 25,
-    width: 55,
-    height: 55,
-    borderRadius: 18,
-    justifyContent: 'center',
-    alignItems: 'center',
-    elevation: 8,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
+    width: 600,
+    height: 600,
+    borderRadius: 300,
+    top: -100,
+    left: -200,
+    // Add heavy blur via shadows since standard View doesn't support blur natively without extra libs
+    shadowOffset: { width: 0, height: 0 },
+    shadowRadius: 100,
+    shadowOpacity: 0.8,
+  },
+  bgBlob2: {
+    position: 'absolute',
+    width: 500,
+    height: 500,
+    borderRadius: 250,
+    bottom: -50,
+    right: -150,
+    shadowOffset: { width: 0, height: 0 },
+    shadowRadius: 100,
+    shadowOpacity: 0.8,
   },
   glassOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' },
-  modernForm: { borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 25, height: height * 0.8 },
-<<<<<<< Updated upstream
+  modernForm: { borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 25, height: height * 0.85 },
   formTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 25 },
   modalTitle: { fontSize: 22, fontWeight: '800' },
   mediaRow: { flexDirection: 'row', gap: 15, marginBottom: 10 },
   mediaBtn: { flex: 1, height: 80, borderRadius: 18, justifyContent: 'center', alignItems: 'center' },
-  videoHeading: { marginBottom: 8, fontSize: 14, fontWeight: '600', marginTop: 10, },
-  pictureHeading: { marginBottom: 8, fontSize: 14, fontWeight: '600', marginTop: 15, },
-  pictureHeading: {color: "white", marginBottom: 5},
+  videoHeading: { marginBottom: 8, fontSize: 14, fontWeight: '600', marginTop: 10 },
+  pictureHeading: { marginBottom: 8, fontSize: 14, fontWeight: '600', marginTop: 15 },
   mediaBtnText: { marginTop: 8, fontSize: 12, fontWeight: '600' },
   modernPreview: { height: 150, borderRadius: 18, overflow: 'hidden', marginTop: 15 },
   removeMedia: { position: 'absolute', top: 10, right: 10, backgroundColor: 'rgba(255,0,0,0.8)', padding: 8, borderRadius: 10 },
   modernInput: { borderRadius: 18, padding: 18, marginTop: 15, fontSize: 16 },
-=======
-  modalTitle: { fontSize: 22, fontWeight: '800', marginBottom: 20 },
->>>>>>> Stashed changes
   primaryBtn: { height: 60, borderRadius: 20, justifyContent: 'center', alignItems: 'center', marginTop: 30 },
   primaryBtnText: { color: 'white', fontSize: 17, fontWeight: '700' },
+  photoPreviewThumbnail: { width: 80, height: 80, marginRight: 10, borderRadius: 10, overflow: 'hidden' },
+  thumbnailImage: { width: '100%', height: '100%' },
+  removePhotoBadge: { position: 'absolute', top: 2, right: 2 },
 });
