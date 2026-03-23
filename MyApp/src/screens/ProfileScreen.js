@@ -342,7 +342,7 @@ const handleEditPress = () => {
         </Text>
       </TouchableOpacity>
 
-      <Text style={[styles.sectionHeading, { color: colors.text }]}>My Projects</Text>
+      <Text style={[styles.sectionHeading, { color: colors.text }]}>My Posts</Text>
 
       {myPosts.length === 0 && (
         <Text style={[styles.emptyText, { color: colors.subtext }]}>

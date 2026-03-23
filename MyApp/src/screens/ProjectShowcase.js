@@ -238,7 +238,21 @@ export default function Project_Showcase({ navigation, route }) {
         </TouchableOpacity>
       </Animated.View>
 
+<<<<<<< HEAD
       {/* Modals remain the same logic-wise */}
+=======
+      {/* Search button */}
+      <TouchableOpacity 
+        style={[
+          styles.searchFab, 
+          { backgroundColor: colors.accent, shadowColor: colors.accent }
+        ]} 
+        onPress={() => navigation.navigate("Search", { posts })}
+      >
+        <Ionicons name="search" size={26} color="white" />
+      </TouchableOpacity>
+
+>>>>>>> eaf3902c752d2836e6c9100d6d61feabaedfe865
       <ProjectDetailModal
           visible={!!selectedProject}
           project={selectedProject}
@@ -271,7 +285,7 @@ export default function Project_Showcase({ navigation, route }) {
 <<<<<<< Updated upstream
 
             <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-              <Text style={styles.videoHeading}>Select your Demo Video</Text>
+              <Text style={[styles.videoHeading, { color: colors.text}]}>Select your Demo Video</Text>
               <View style={styles.mediaRow}>
                 <TouchableOpacity style={[styles.mediaBtn, { backgroundColor: colors.inputBg }]} onPress={recordVideo}>
                   <Ionicons name="camera" size={24} color={colors.primary} />
@@ -292,7 +306,7 @@ export default function Project_Showcase({ navigation, route }) {
                 </View>
               )}
 
-              <Text style={styles.pictureHeading}>Select Pictures (Optional)</Text>
+              <Text style={[styles.pictureHeading, { color: colors.text}]}>Select Pictures (Optional)</Text>
 
               <View style={styles.mediaRow}>
                 <TouchableOpacity style={[styles.mediaBtn, { backgroundColor: colors.inputBg }]} onPress={pickPhotos}>
@@ -372,6 +386,20 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 8,
   },
+  searchFab: {
+    position: 'absolute',
+    bottom: 40,
+    left: 25,
+    width: 55,
+    height: 55,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 8,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+  },
   glassOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' },
   modernForm: { borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 25, height: height * 0.8 },
 <<<<<<< Updated upstream
@@ -379,7 +407,8 @@ const styles = StyleSheet.create({
   modalTitle: { fontSize: 22, fontWeight: '800' },
   mediaRow: { flexDirection: 'row', gap: 15, marginBottom: 10 },
   mediaBtn: { flex: 1, height: 80, borderRadius: 18, justifyContent: 'center', alignItems: 'center' },
-  videoHeading: {color: "white", marginBottom: 5},
+  videoHeading: { marginBottom: 8, fontSize: 14, fontWeight: '600', marginTop: 10, },
+  pictureHeading: { marginBottom: 8, fontSize: 14, fontWeight: '600', marginTop: 15, },
   pictureHeading: {color: "white", marginBottom: 5},
   mediaBtnText: { marginTop: 8, fontSize: 12, fontWeight: '600' },
   modernPreview: { height: 150, borderRadius: 18, overflow: 'hidden', marginTop: 15 },
