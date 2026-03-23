@@ -284,6 +284,17 @@ export default function Project_Showcase({ navigation, route }) {
         <Ionicons name="add" size={32} color="white" />
       </TouchableOpacity>
 
+      {/* Search button */}
+      <TouchableOpacity 
+        style={[
+          styles.searchFab, 
+          { backgroundColor: colors.accent, shadowColor: colors.accent }
+        ]} 
+        onPress={() => navigation.navigate("Search", { posts })}
+      >
+        <Ionicons name="search" size={26} color="white" />
+      </TouchableOpacity>
+
       <ProjectDetailModal
           visible={!!selectedProject}
           project={selectedProject}
@@ -457,6 +468,20 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 8,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+  },
+  searchFab: {
+    position: 'absolute',
+    bottom: 40,
+    left: 25,
+    width: 55,
+    height: 55,
+    borderRadius: 18,
     justifyContent: 'center',
     alignItems: 'center',
     elevation: 8,
