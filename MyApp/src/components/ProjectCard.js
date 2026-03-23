@@ -1,7 +1,13 @@
 import React from "react";
-import { View, Text, TouchableOpacity, StyleSheet, FlatList, Dimensions, Image } from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet, FlatList, Dimensions, Image, Pressable } from "react-native";
 import { Video, ResizeMode } from "expo-av";
 import { Ionicons } from "@expo/vector-icons";
+
+import Animated, { 
+  useSharedValue, 
+  useAnimatedStyle, 
+  withSpring 
+} from "react-native-reanimated";
 
 const { width } = Dimensions.get('window');
 
@@ -19,7 +25,29 @@ export default function ProjectCard({
   onMenuPress,
   disableAutoPlay = false,
 }) {
-  // Combine mandatory video and optional photos into one array
+  
+  // --- ANIMATION LOGIC ---
+  const scale = useSharedValue(1);
+  const opacity = useSharedValue(1);
+
+  const animatedStyle = useAnimatedStyle(() => {
+    return {
+      transform: [{ scale: scale.value }],
+      opacity: opacity.value,
+    };
+  });
+
+  const handlePressIn = () => {
+    scale.value = withSpring(0.97, { damping: 15 }); // Subtle shrink
+    opacity.value = withSpring(0.9); // Slight dim
+  };
+
+  const handlePressOut = () => {
+    scale.value = withSpring(1);
+    opacity.value = withSpring(1);
+  };
+
+  // --- MEDIA HANDLING ---
   const mediaItems = [
     { type: 'video', uri: item.videoUri },
     ...(item.photos || []).map(uri => ({ type: 'photo', uri }))
@@ -52,7 +80,6 @@ export default function ProjectCard({
           />
         )}
         
-        {/* Simple Indicator for multiple items */}
         {mediaItems.length > 1 && (
           <View style={styles.mediaCounter}>
             <Text style={styles.counterText}>{index + 1}/{mediaItems.length}</Text>
@@ -64,43 +91,49 @@ export default function ProjectCard({
 
   return (
     <View style={styles.cardWrapper}>
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: colors.card, borderColor: colors.border },
-        ]}
+      {/* 2. Wrap the card in an Animated View and use Pressable for better interaction control */}
+      <Pressable
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        onPress={onPress}
       >
-        {/* 1. Header (User Info) */}
-        <View style={styles.cardHeader}>
-          <TouchableOpacity
-            style={styles.headerLeft}
-            onPress={onUserPress}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.avatar, { backgroundColor: colors.primary }]} />
-            <View>
-              <Text style={[styles.username, { color: colors.text }]}>
-                {item.user}
-              </Text>
-              <Text style={[styles.location, { color: colors.subtext }]}>
-                {item.location}
-              </Text>
-            </View>
-          </TouchableOpacity>
-
-          {showMenu && (
-            <TouchableOpacity onPress={onMenuPress}>
-              <Ionicons
-                name="ellipsis-horizontal"
-                size={22}
-                color={colors.subtext}
-              />
+        <Animated.View
+          style={[
+            styles.card,
+            { backgroundColor: colors.card, borderColor: colors.border },
+            animatedStyle, // 3. Apply the animated style here
+          ]}
+        >
+          {/* 1. Header (User Info) */}
+          <View style={styles.cardHeader}>
+            <TouchableOpacity
+              style={styles.headerLeft}
+              onPress={onUserPress}
+              activeOpacity={0.7}
+            >
+              <View style={[styles.avatar, { backgroundColor: colors.primary }]} />
+              <View>
+                <Text style={[styles.username, { color: colors.text }]}>
+                  {item.user}
+                </Text>
+                <Text style={[styles.location, { color: colors.subtext }]}>
+                  {item.location}
+                </Text>
+              </View>
             </TouchableOpacity>
-          )}
-        </View>
 
-        {/* 2. Description (LinkedIn Style: Text above media) */}
-        <TouchableOpacity onPress={onPress} activeOpacity={0.9}>
+            {showMenu && (
+              <TouchableOpacity onPress={onMenuPress}>
+                <Ionicons
+                  name="ellipsis-horizontal"
+                  size={22}
+                  color={colors.subtext}
+                />
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {/* 2. Description */}
           <View style={styles.descriptionPreview}>
             <Text
               numberOfLines={3}
@@ -109,61 +142,61 @@ export default function ProjectCard({
               {item.description}
             </Text>
           </View>
-        </TouchableOpacity>
 
-        {/* 3. Media Gallery (Video + Optional Photos) */}
-        <FlatList
-          data={mediaItems}
-          renderItem={renderMedia}
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          keyExtractor={(_, index) => index.toString()}
-          style={styles.galleryList}
-        />
+          {/* 3. Media Gallery */}
+          <FlatList
+            data={mediaItems}
+            renderItem={renderMedia}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            keyExtractor={(_, index) => index.toString()}
+            style={styles.galleryList}
+          />
 
-        {/* 4. Footer Actions */}
-        {showActions && (
-          <View style={styles.cardFooter}>
-            <View style={styles.actionLeft}>
-              <TouchableOpacity onPress={onLike} style={styles.actionBtn}>
-                <Ionicons
-                  name={liked ? "heart" : "heart-outline"}
-                  size={24}
-                  color={liked ? "red" : colors.text}
-                />
-              </TouchableOpacity>
+          {/* 4. Footer Actions */}
+          {showActions && (
+            <View style={styles.cardFooter}>
+              <View style={styles.actionLeft}>
+                <TouchableOpacity onPress={onLike} style={styles.actionBtn}>
+                  <Ionicons
+                    name={liked ? "heart" : "heart-outline"}
+                    size={24}
+                    color={liked ? "red" : colors.text}
+                  />
+                </TouchableOpacity>
 
-              <TouchableOpacity onPress={onComment} style={styles.actionBtn}>
-                <Ionicons
-                  name="chatbubble-outline"
-                  size={24}
-                  color={colors.text}
-                />
-              </TouchableOpacity>
+                <TouchableOpacity onPress={onComment} style={styles.actionBtn}>
+                  <Ionicons
+                    name="chatbubble-outline"
+                    size={24}
+                    color={colors.text}
+                  />
+                </TouchableOpacity>
 
-              <TouchableOpacity onPress={onShare} style={styles.actionBtn}>
-                <Ionicons
-                  name="paper-plane-outline"
-                  size={24}
-                  color={colors.text}
-                />
-              </TouchableOpacity>
+                <TouchableOpacity onPress={onShare} style={styles.actionBtn}>
+                  <Ionicons
+                    name="paper-plane-outline"
+                    size={24}
+                    color={colors.text}
+                  />
+                </TouchableOpacity>
+              </View>
             </View>
-          </View>
-        )}
-      </View>
+          )}
+        </Animated.View>
+      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   cardWrapper: {
-    paddingHorizontal: 16, // Adds breathing room on the sides of the screen
+    paddingHorizontal: 16,
     paddingVertical: 10,
   },
   card: {
-    borderRadius: 20, // Restores the rounded look
+    borderRadius: 20,
     overflow: "hidden",
     borderWidth: 1,
     elevation: 3,
@@ -205,10 +238,10 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   galleryList: {
-    width: width,
+    width: width - 32, 
   },
   mediaWrapper: {
-    width: width,
+    width: width - 32, 
     height: 350,
     backgroundColor: '#000',
   },
