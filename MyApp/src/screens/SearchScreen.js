@@ -12,7 +12,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../../App";
 import { auth, db } from "../../firebaseConfig";
 import { doc, getDoc } from "firebase/firestore";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect, DrawerActions } from "@react-navigation/native";
 
 import ProjectCard from "../components/ProjectCard";
 import ProjectDetailModal from "../components/ProjectDetailModal";
@@ -27,7 +27,6 @@ export default function SearchScreen({ route, navigation }) {
   const [selectedProject, setSelectedProject] = useState(null);
   const [currentUserName, setCurrentUserName] = useState("");
 
-  // Post interactions hook
   const {
     likedPosts,
     commentsByPost,
@@ -91,8 +90,8 @@ export default function SearchScreen({ route, navigation }) {
           { backgroundColor: colors.card, borderBottomColor: colors.border },
         ]}
       >
-        <TouchableOpacity onPress={() => navigation.openDrawer()}>
-          <Ionicons name="menu-outline" size={30} color={colors.text} />
+        <TouchableOpacity onPress={() => navigation.goBack()}>
+          <Ionicons name="arrow-back" size={30} color={colors.text} />
         </TouchableOpacity>
 
         <Text style={[styles.headerTitle, { color: colors.text }]}>
@@ -140,7 +139,6 @@ export default function SearchScreen({ route, navigation }) {
             onShare={() => sharePost(item)}
             onComment={() => openComments(item)}
 
-            // optional (keeps behavior consistent)
             disableAutoPlay={!!selectedProject}
           />
         )}

@@ -1,16 +1,29 @@
 import 'react-native-gesture-handler';
 import React, { useState, createContext, useContext, useEffect } from 'react';
-import { Dimensions } from 'react-native';
+import { Dimensions, StyleSheet, View, Text, TouchableOpacity } from 'react-native';
 import * as Linking from 'expo-linking';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { createDrawerNavigator } from '@react-navigation/drawer';
+import { 
+  createDrawerNavigator, 
+  DrawerContentScrollView, 
+  DrawerItemList,
+  useDrawerProgress
+} from '@react-navigation/drawer';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import Animated, { 
+  useAnimatedStyle, 
+  interpolate, 
+  Extrapolate, 
+  withTiming 
+} from 'react-native-reanimated';
 
 // Firebase Imports
 import { auth } from "./firebaseConfig";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, signOut } from "firebase/auth";
 
 // Screen Imports
 import ProfileScreen from "./src/screens/ProfileScreen";
@@ -22,40 +35,30 @@ import Project_Showcase from "./src/screens/ProjectShowcase";
 import EventsScreen from "./src/screens/EventsScreen";
 import Dashboard from "./src/screens/Dashboard";
 import Sign_Out from "./src/screens/SignOut";
-import SearchScreen  from './src/screens/SearchScreen';
+import SearchScreen from './src/screens/SearchScreen';
 
 const Stack = createNativeStackNavigator();
 const Drawer = createDrawerNavigator();
 
 // --- 1. THEME CONTEXT ---
-const ThemeContext = createContext();
+export const ThemeContext = createContext();
 
-const ThemeProvider = ({ children }) => {
+export const ThemeProvider = ({ children }) => {
   const [isDarkMode, setIsDarkMode] = useState(false);
 
-  useEffect(() => {
-    loadTheme();
-  }, []);
+  useEffect(() => { loadTheme(); }, []);
 
   const loadTheme = async () => {
     try {
       const storedTheme = await AsyncStorage.getItem("themeMode");
-      if (storedTheme !== null) {
-        setIsDarkMode(JSON.parse(storedTheme));
-      }
-    } catch (error) {
-      console.log("Error loading theme:", error);
-    }
+      if (storedTheme !== null) setIsDarkMode(JSON.parse(storedTheme));
+    } catch (error) { console.log("Error loading theme:", error); }
   };
 
   const toggleTheme = async () => {
     const newValue = !isDarkMode;
     setIsDarkMode(newValue);
-    try {
-      await AsyncStorage.setItem("themeMode", JSON.stringify(newValue));
-    } catch (error) {
-      console.log("Error saving theme:", error);
-    }
+    await AsyncStorage.setItem("themeMode", JSON.stringify(newValue));
   };
 
   const theme = {
@@ -80,21 +83,107 @@ const ThemeProvider = ({ children }) => {
   );
 };
 
-export const useTheme = () => useContext(ThemeContext);
+// HELPER HOOK
+export const useTheme = () => {
+  const context = useContext(ThemeContext);
+  if (!context) {
+    // If this triggers, useTheme was called outside of <ThemeProvider>
+    return { colors: { background: '#F2F2F7', text: '#000' } }; 
+  }
+  return context;
+};
 
-// --- 2. MAIN APP EXPORT ---
+// --- 2. ANIMATED WRAPPER ---
+const AnimatedScreenWrapper = ({ children }) => {
+  const progress = useDrawerProgress();
+
+  const animatedStyle = useAnimatedStyle(() => {
+    const scale = interpolate(progress.value, [0, 1], [1, 0.9], Extrapolate.CLAMP);
+    const rotateY = interpolate(progress.value, [0, 1], [0, -10], Extrapolate.CLAMP);
+    const translateX = interpolate(progress.value, [0, 1], [0, 50], Extrapolate.CLAMP);
+    const borderRadius = interpolate(progress.value, [0, 1], [0, 30], Extrapolate.CLAMP);
+
+    return {
+      transform: [
+        { perspective: 1000 },
+        { scale: withTiming(scale) },
+        { rotateY: withTiming(`${rotateY}deg`) },
+        { translateX: withTiming(translateX) },
+      ],
+      borderRadius: withTiming(borderRadius),
+      overflow: 'hidden',
+    };
+  });
+
+  return (
+    <Animated.View style={[{ flex: 1, backgroundColor: '#000' }, animatedStyle]}>
+      {children}
+    </Animated.View>
+  );
+};
+
+// --- 3. CUSTOM DRAWER CONTENT ---
+function CustomDrawerContent(props) {
+  const { colors, isDarkMode, toggleTheme } = useTheme();
+  const user = auth.currentUser;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <LinearGradient
+        colors={isDarkMode ? ['#1a1a1a', '#0A0A0A'] : ['#FFFFFF', '#F2F2F7']}
+        style={StyleSheet.absoluteFill}
+      />
+
+      <DrawerContentScrollView {...props} contentContainerStyle={{ paddingTop: 0 }}>
+        <View style={[styles.drawerHeader, { borderBottomColor: colors.border }]}>
+          <View style={[styles.drawerAvatar, { backgroundColor: colors.primary }]}>
+             <Ionicons name="person" size={28} color="white" />
+          </View>
+          <View style={styles.headerTextContainer}>
+            <Text style={[styles.userName, { color: colors.text }]} numberOfLines={1}>
+              {user?.displayName || "Creator"}
+            </Text>
+            <Text style={[styles.userEmail, { color: colors.subtext }]} numberOfLines={1}>
+              {user?.email}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.itemListContainer}>
+           <DrawerItemList {...props} />
+        </View>
+      </DrawerContentScrollView>
+
+      <View style={[styles.drawerFooter, { borderTopColor: colors.border }]}>
+        <TouchableOpacity style={styles.footerAction} onPress={toggleTheme}>
+          <View style={[styles.footerIconBox, { backgroundColor: isDarkMode ? '#2C2C2E' : '#E9E9EB' }]}>
+            <Ionicons name={isDarkMode ? "sunny" : "moon"} size={18} color={colors.primary} />
+          </View>
+          <Text style={[styles.footerText, { color: colors.text }]}>Theme</Text>
+        </TouchableOpacity>
+        
+        <TouchableOpacity 
+          style={styles.footerAction} 
+          onPress={() => props.navigation.navigate("SignOut")}
+        >
+          <View style={[styles.footerIconBox, { backgroundColor: '#ff444420' }]}>
+            <Ionicons name="log-out-outline" size={18} color="#ff4444" />
+          </View>
+          <Text style={[styles.footerText, { color: "#ff4444" }]}>Sign Out</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+}
+
+// --- 4. MAIN APP EXPORT ---
 export default function App() {
   const [user, setUser] = useState(null);
   const [initializing, setInitializing] = useState(true);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      // If user exists and is verified, we log them in
-      if (currentUser && currentUser.emailVerified) {
-        setUser(currentUser);
-      } else {
-        setUser(null);
-      }
+      setUser(currentUser && currentUser.emailVerified ? currentUser : null);
       if (initializing) setInitializing(false);
     });
     return unsubscribe;
@@ -105,61 +194,108 @@ export default function App() {
     config: {
       screens: {
         "Main": {
-          screens: {
-            "Project Showcase": "post/:id",
-          }
+          screens: { "Project Showcase": "post/:id" }
         }
       },
     },
   };
 
-  if (initializing) return null; 
-
+  // CHANGE: Return the Provider immediately, only hide the Navigation inside it
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider>
-        <NavigationContainer linking={linking}>
-          <Stack.Navigator screenOptions={{ headerShown: false }}>
-            {user ? (
-              // --- APP FLOW (USER LOGGED IN) ---
-              <>
-                <Stack.Screen name="Main">
-                  {() => (
-                    <Drawer.Navigator 
-                      initialRouteName="Project Showcase"
-                      screenOptions={{
-                        headerShown: false,
-                        drawerStyle: { width: 240 },
-                      }}
-                    >
-                      <Drawer.Screen name="Project Showcase" component={Project_Showcase} />
-                      <Drawer.Screen name="My Profile" component={ProfileScreen} />
-                      <Drawer.Screen name="Events" component={EventsScreen} />
-                      <Drawer.Screen name="Dashboard" component={Dashboard} />
-                      <Drawer.Screen name="Sign Out" component={Sign_Out} />
-                      <Drawer.Screen 
-                        name="Search" 
-                        component={SearchScreen}
-                        options={{ drawerItemStyle: { display: 'none' } }}
-                      />
-                    </Drawer.Navigator>
-                  )}
-                </Stack.Screen>
+        {initializing ? null : (
+          <NavigationContainer linking={linking}>
+            <Stack.Navigator screenOptions={{ headerShown: false }}>
+              {user ? (
+                <>
+                  <Stack.Screen name="Main">
+                    {() => (
+                      <Drawer.Navigator 
+                        drawerContent={(props) => <CustomDrawerContent {...props} />}
+                        screenOptions={{
+                          drawerType: 'slide',
+                          overlayColor: 'transparent',
+                          headerShown: false,
+                          drawerStyle: { width: 260, backgroundColor: 'transparent' },
+                          sceneContainerStyle: { backgroundColor: '#000' },
+                          drawerActiveBackgroundColor: '#6366f115',
+                          drawerActiveTintColor: '#6366f1',
+                          drawerInactiveTintColor: '#8E8E93',
+                          drawerLabelStyle: { marginLeft: -10, fontSize: 15, fontWeight: '600' },
+                          drawerItemStyle: { borderRadius: 12, marginVertical: 4, marginHorizontal: 12 }
+                        }}
+                      >
+                        <Drawer.Screen 
+                          name="Project Showcase" 
+                          options={{ drawerIcon: ({color}) => <Ionicons name="apps-outline" size={20} color={color} /> }}
+                        >
+                          {(p) => (
+                            <AnimatedScreenWrapper>
+                              <Project_Showcase {...p} drawerNavigation={p.navigation} />
+                            </AnimatedScreenWrapper>
+                          )}
+                        </Drawer.Screen>
 
-                <Stack.Screen name="Search" component={SearchScreen} />
-                <Stack.Screen name="UserProfileView" component={UserProfileView} />
-              </>
-            ) : (
-              // --- AUTH FLOW (USER LOGGED OUT) ---
-              <>
-                <Stack.Screen name="Welcome" component={WelcomeScreen}/>
-                <Stack.Screen name="Signup" component={SignupScreen} />
-                <Stack.Screen name="Login" component={LoginScreen} />
-              </>
-            )}
-          </Stack.Navigator>
-        </NavigationContainer>
+                        <Drawer.Screen 
+                          name="My Profile" 
+                          options={{ drawerIcon: ({color}) => <Ionicons name="person-outline" size={20} color={color} /> }}
+                        >
+                          {(p) => <AnimatedScreenWrapper><ProfileScreen {...p} /></AnimatedScreenWrapper>}
+                        </Drawer.Screen>
+
+                        <Drawer.Screen 
+                          name="Events" 
+                          options={{ drawerIcon: ({color}) => <Ionicons name="calendar-outline" size={20} color={color} /> }}
+                        >
+                          {(p) => <AnimatedScreenWrapper><EventsScreen {...p} /></AnimatedScreenWrapper>}
+                        </Drawer.Screen>
+
+                        <Drawer.Screen 
+                          name="Dashboard" 
+                          options={{ drawerIcon: ({color}) => <Ionicons name="stats-chart-outline" size={20} color={color} /> }}
+                        >
+                          {(p) => <AnimatedScreenWrapper><Dashboard {...p} /></AnimatedScreenWrapper>}
+                        </Drawer.Screen>
+
+                        <Drawer.Screen 
+                          name="SignOut" 
+                          component={Sign_Out}
+                          options={{
+                            drawerItemStyle: { display: 'none' }
+                          }}
+                        />
+                      </Drawer.Navigator>
+                    )}
+                  </Stack.Screen>
+
+                  <Stack.Screen name="Search" component={SearchScreen} />
+                  <Stack.Screen name="UserProfileView" component={UserProfileView} />
+                </>
+              ) : (
+                <>
+                  <Stack.Screen name="Welcome" component={WelcomeScreen}/>
+                  <Stack.Screen name="Signup" component={SignupScreen} />
+                  <Stack.Screen name="Login" component={LoginScreen} />
+                </>
+              )}
+            </Stack.Navigator>
+          </NavigationContainer>
+        )}
       </ThemeProvider>
     </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({
+  drawerHeader: { padding: 24, paddingTop: 60, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, marginBottom: 10 },
+  drawerAvatar: { width: 52, height: 52, borderRadius: 16, justifyContent: 'center', alignItems: 'center', elevation: 4, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 10 },
+  headerTextContainer: { marginLeft: 14, flex: 1 },
+  userName: { fontSize: 17, fontWeight: '900', letterSpacing: -0.4 },
+  userEmail: { fontSize: 12, opacity: 0.6, marginTop: 2 },
+  itemListContainer: { marginTop: 10 },
+  drawerFooter: { padding: 20, paddingBottom: 40, borderTopWidth: 1 },
+  footerAction: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10 },
+  footerIconBox: { width: 32, height: 32, borderRadius: 10, justifyContent: 'center', alignItems: 'center', marginRight: 12 },
+  footerText: { fontSize: 14, fontWeight: '700' },
+});
