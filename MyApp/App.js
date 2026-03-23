@@ -18,7 +18,9 @@ import Animated, {
   useAnimatedStyle, 
   withSpring, 
   interpolate, 
-  Extrapolate 
+  Extrapolate, 
+  withTiming,
+  Easing
 } from 'react-native-reanimated';
 
 // Firebase Imports
@@ -40,7 +42,6 @@ const Stack = createNativeStackNavigator();
 const Drawer = createDrawerNavigator();
 const { width } = Dimensions.get('window');
 
-// --- 1. THEME CONTEXT ---
 const ThemeContext = createContext();
 
 const ThemeProvider = ({ children }) => {
@@ -85,27 +86,23 @@ const ThemeProvider = ({ children }) => {
 
 export const useTheme = () => useContext(ThemeContext);
 
-// --- 2. 3D PERSPECTIVE WRAPPER ---
 const AnimatedScreenWrapper = ({ children }) => {
   const progress = useDrawerProgress();
 
   const animatedStyle = useAnimatedStyle(() => {
-    const scale = interpolate(progress.value, [0, 1], [1, 0.82], Extrapolate.CLAMP);
-    const borderRadius = interpolate(progress.value, [0, 1], [0, 30], Extrapolate.CLAMP);
-    const rotateY = interpolate(progress.value, [0, 1], [0, -10], Extrapolate.CLAMP);
-    const translateX = interpolate(progress.value, [0, 1], [0, 40], Extrapolate.CLAMP);
+    const borderRadius = interpolate(progress.value, [0, 1], [0, 0], Extrapolate.CLAMP);
 
     return {
-      transform: [
-        { perspective: 1000 },
-        { scale: withSpring(scale, { damping: 15 }) },
-        { rotateY: withSpring(`${rotateY}deg`, { damping: 15 }) },
-        { translateX: withSpring(translateX, { damping: 15 }) },
-      ],
-      borderRadius: withSpring(borderRadius, { damping: 15 }),
-      overflow: 'hidden',
-    };
-  });
+      transform: [
+        { perspective: 1000 },
+        { scale: 1 },      // Keep at 100% size
+        { rotateY: '0deg' }, // No tilt
+        { translateX: 0 },   // No horizontal shift
+      ],
+      borderRadius: borderRadius,
+      overflow: 'hidden',
+    };
+  });
 
   return (
     <Animated.View style={[{ flex: 1, backgroundColor: '#000' }, animatedStyle]}>
@@ -114,7 +111,6 @@ const AnimatedScreenWrapper = ({ children }) => {
   );
 };
 
-// --- 3. CUSTOM MODERN DRAWER CONTENT ---
 function CustomDrawerContent(props) {
   const { colors, isDarkMode, toggleTheme } = useTheme();
   const user = auth.currentUser;
@@ -206,7 +202,7 @@ export default function App() {
                     <Drawer.Navigator 
                       drawerContent={(props) => <CustomDrawerContent {...props} />}
                       screenOptions={{
-                        drawerType: 'slide', 
+                        drawerType: 'slide', // Crucial for 3D tilt
                         overlayColor: 'transparent',
                         headerShown: false,
                         drawerStyle: { width: 260, backgroundColor: 'transparent' },
