@@ -20,6 +20,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import { Video, ResizeMode } from 'expo-av';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from "expo-image-manipulator";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { auth, db } from "../../firebaseConfig";
 import { doc, getDoc } from "firebase/firestore";
@@ -191,25 +192,32 @@ export default function Project_Showcase({ navigation, route }) {
       console.log("Uploaded video result:", uploadedVideo);
 
       const uploadedPhotos = [];
-      for(const photoUri of selectedPhotos){
+      for (const photo of selectedPhotos) {
+        const convertedPhoto = await ImageManipulator.manipulateAsync(
+          photo.uri,
+          [],
+          {
+            compress: 0.9,
+            format: ImageManipulator.SaveFormat.JPEG,
+          }
+        );
+
         const uploadedPhoto = await uploadMediaToR2({
-          fileUri: photoUri,
+          fileUri: convertedPhoto.uri,
           userId,
           mimeType: "image/jpeg",
         });
-        console.log("Uploaded photo result:", uploadedPhoto);
+
         uploadedPhotos.push(uploadedPhoto);
       }
       
       const newProject = {
-      id: uploadedVideo.postId,
+      id: uploadedVideo.postId,photos: uploadedPhotos.map((p) => p.mediaUrl),
       user: currentUserName,
       userId: auth.currentUser?.uid,
       location: 'Halifax, NS',
-      videoUri: `${WORKER_BASE_URL}/media/${encodeURIComponent(uploadedVideo.key)}`,
-      photos: uploadedPhotos.map(
-        (p) => `${WORKER_BASE_URL}/media/${encodeURIComponent(p.key)}`
-      ),
+      videoUri: uploadedVideo.mediaUrl,
+      photos: uploadedPhotos.map((p) => p.mediaUrl),
       description: description,
       languages: techStack.split(',').map(s => s.trim()),
       timestamp: new Date().toISOString(),
@@ -305,7 +313,7 @@ export default function Project_Showcase({ navigation, route }) {
       allowsMultipleSelection: true,
       selectionLimit: 5,
     });
-    if (!result.canceled) setSelectedPhotos(result.assets.map(a => a.uri));
+    if (!result.canceled) setSelectedPhotos(result.assets);
   };
 
   return (
@@ -443,17 +451,19 @@ export default function Project_Showcase({ navigation, route }) {
                   </View>
                   {selectedPhotos.length > 0 && (
                     <ScrollView horizontal style={{ marginTop: 10 }}>
-                      {selectedPhotos.map((uri, index) => (
+                      {selectedPhotos.map((photo, index) => (
                         <View key={index} style={styles.photoPreviewThumbnail}>
-                          <Image source={{ uri }} style={styles.thumbnailImage} />
-                          <TouchableOpacity 
-                            style={styles.removePhotoBadge} 
-                            onPress={() => setSelectedPhotos(selectedPhotos.filter((_, i) => i !== index))}
-                          >
-                            <Ionicons name="close-circle" size={20} color="red" />
-                          </TouchableOpacity>
-                        </View>
-                      ))}
+                        <Image source={{ uri: photo.uri }} style={styles.thumbnailImage} />
+                        <TouchableOpacity
+                          style={styles.removePhotoBadge}
+                          onPress={() =>
+                            setSelectedPhotos(selectedPhotos.filter((_, i) => i !== index))
+                          }
+                        >
+                          <Ionicons name="close-circle" size={20} color="red" />
+                        </TouchableOpacity>
+                      </View>
+                    ))}
                     </ScrollView>
                   )}
                   <TextInput 
