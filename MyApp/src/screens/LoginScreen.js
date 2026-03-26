@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { View, Text, TextInput, Pressable, StyleSheet, Alert, SafeAreaView, Image, ImageBackground } from "react-native";
-import { signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { View, Text, TextInput, Pressable, StyleSheet, Alert, SafeAreaView, Image, ImageBackground, TouchableOpacity } from "react-native";
+import { signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from "firebase/auth";
 import { auth } from "../../firebaseConfig";
 
 export default function LoginScreen({ navigation }) {
@@ -28,6 +28,30 @@ export default function LoginScreen({ navigation }) {
       Alert.alert("Login failed", error.message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    if(!email.trim()){
+      Alert.alert("Missing email", "Please enter your email address first");
+      return;
+    }
+
+    try{
+      await sendPasswordResetEmail(auth, email.trim());
+      Alert.alert("Password reset sent", "Check your email for a password reset link");
+    }catch(error){
+      let message = "Something went wrong. PLease try again";
+      if (error.code === "auth/invalid-email") {
+      message = "That email address is not valid.";
+    } else if (error.code === "auth/user-not-found") {
+      message = "No account was found with that email.";
+    } else if (error.code === "auth/too-many-requests") {
+      message = "Too many attempts. Please try again later.";
+    }
+
+    Alert.alert("Reset failed", message);
+    console.log("Forgot password error:", error);
     }
   };
 
@@ -77,6 +101,11 @@ export default function LoginScreen({ navigation }) {
             >
               <Text style={styles.primaryButtonText}>{loading ? "Logging In..." : "Log In"}</Text>
             </Pressable>
+            <TouchableOpacity onPress={handleForgotPassword}>
+              <Text style={{ color: "#007AFF", marginTop: 10, textAlign: "right" }}>
+                Forgot Password?
+              </Text>
+            </TouchableOpacity>
 
             <Pressable onPress={() => navigation.navigate("Signup")} style={{ marginTop: 14 }}>
               <Text style={styles.link}>Don’t have an account? Sign up</Text>
