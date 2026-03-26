@@ -111,8 +111,8 @@ export default function ProjectCard({
 
   // --- MEDIA RENDERER ---
   const mediaItems = [
-    { type: 'video', uri: item.videoUri },
-    ...(item.photos || []).map(uri => ({ type: 'photo', uri }))
+    ...(item.videoUri ? [{ type: 'video', uri: item.videoUri }] : []),
+    ...(item.photos || []).map((uri) => ({ type: 'photo', uri })),
   ];
 
   const renderMedia = ({ item: media, index }) => (
@@ -128,15 +128,17 @@ export default function ProjectCard({
             isMuted={false}
             useNativeControls={false}
             volume={1.0}
-            onLoad={(status) => console.log("Video loaded:", status)}
-            onError={(error) => console.log("Video error:", error)}
           />
           <View style={styles.playOverlay}>
             <Ionicons name="play" size={40} color="rgba(255,255,255,0.7)" />
           </View>
         </View>
       ) : (
-        <Image source={{ uri: media.uri }} style={styles.imageMedia} resizeMode="contain" />
+        <Image
+          source={{ uri: media.uri }}
+          style={styles.imageMedia}
+          resizeMode="contain"
+        />
       )}
       {mediaItems.length > 1 && (
         <View style={styles.mediaCounter}>
@@ -147,75 +149,110 @@ export default function ProjectCard({
   );
 
   return (
-    <View style={styles.cardWrapper}>
-      <Pressable onPressIn={handlePressIn} onPressOut={handlePressOut} onPress={onPress}>
-        <Animated.View style={[
-          styles.card, 
-          { backgroundColor: colors.card }, 
-          animatedCardStyle
-        ]}>
-          
-          {/* Header */}
-          <View style={styles.cardHeader}>
-            <TouchableOpacity style={styles.headerLeft} onPress={onUserPress} activeOpacity={0.7}>
-              <View style={[styles.avatar, { backgroundColor: colors.primary }]} />
-              <View>
-                <Text style={[styles.username, { color: colors.text }]}>{item.user}</Text>
-                <Text style={[styles.location, { color: colors.subtext }]}>{item.location}</Text>
-              </View>
-            </TouchableOpacity>
-            {showMenu && (
-              <TouchableOpacity onPress={onMenuPress}>
-                <Ionicons name="ellipsis-horizontal" size={22} color={colors.subtext} />
-              </TouchableOpacity>
-            )}
-          </View>
-
-          {/* Description */}
-          <View style={styles.descriptionPreview}>
-            <Text numberOfLines={3} style={[styles.previewText, { color: colors.text }]}>
-              {item.description}
-            </Text>
-          </View>
-
-          {/* Media FlatList */}
-          <FlatList
-            data={mediaItems}
-            renderItem={renderMedia}
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            keyExtractor={(_, index) => index.toString()}
-            style={styles.galleryList}
-          />
-
-          {/* Actions */}
-          {showActions && (
-            <View style={styles.cardFooter}>
-              <View style={styles.actionLeft}>
-                <TouchableOpacity onPress={handleLikePress} style={styles.actionBtn}>
-                  <Animated.View style={animatedHeartStyle}>
-                    <Ionicons name={liked ? "heart" : "heart-outline"} size={26} color={liked ? "#ff2d55" : colors.text} />
-                  </Animated.View>
-                </TouchableOpacity>
-
-                <TouchableOpacity onPress={handleCommentPress} style={styles.actionBtn}>
-                  <Animated.View style={animatedCommentStyle}>
-                    <Ionicons name="chatbubble-outline" size={26} color={colors.text} />
-                  </Animated.View>
-                </TouchableOpacity>
-
-                <TouchableOpacity onPress={handleSharePress} style={styles.actionBtn}>
-                  <Animated.View style={animatedShareStyle}>
-                    <Ionicons name="paper-plane-outline" size={26} color={colors.text} />
-                  </Animated.View>
-                </TouchableOpacity>
-              </View>
+  <View style={styles.cardWrapper}>
+    <Animated.View
+      style={[
+        styles.card,
+        { backgroundColor: colors.card },
+        animatedCardStyle,
+      ]}
+    >
+      <Pressable
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        onPress={onPress}
+      >
+        {/* Header */}
+        <View style={styles.cardHeader}>
+          <TouchableOpacity
+            style={styles.headerLeft}
+            onPress={onUserPress}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.avatar, { backgroundColor: colors.primary }]} />
+            <View>
+              <Text style={[styles.username, { color: colors.text }]}>
+                {item.user}
+              </Text>
+              <Text style={[styles.location, { color: colors.subtext }]}>
+                {item.location}
+              </Text>
             </View>
+          </TouchableOpacity>
+
+          {showMenu && (
+            <TouchableOpacity onPress={onMenuPress}>
+              <Ionicons
+                name="ellipsis-horizontal"
+                size={22}
+                color={colors.subtext}
+              />
+            </TouchableOpacity>
           )}
-        </Animated.View>
+        </View>
+
+        {/* Description */}
+        <View style={styles.descriptionPreview}>
+          <Text
+            numberOfLines={3}
+            style={[styles.previewText, { color: colors.text }]}
+          >
+            {item.description}
+          </Text>
+        </View>
       </Pressable>
-    </View>
+
+      {/* Media FlatList */}
+      <FlatList
+        data={mediaItems}
+        renderItem={renderMedia}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        keyExtractor={(_, index) => index.toString()}
+        style={styles.galleryList}
+        nestedScrollEnabled
+        directionalLockEnabled
+      />
+
+      {/* Actions */}
+      {showActions && (
+        <View style={styles.cardFooter}>
+          <View style={styles.actionLeft}>
+            <TouchableOpacity onPress={handleLikePress} style={styles.actionBtn}>
+              <Animated.View style={animatedHeartStyle}>
+                <Ionicons
+                  name={liked ? "heart" : "heart-outline"}
+                  size={26}
+                  color={liked ? "#ff2d55" : colors.text}
+                />
+              </Animated.View>
+            </TouchableOpacity>
+
+            <TouchableOpacity onPress={handleCommentPress} style={styles.actionBtn}>
+              <Animated.View style={animatedCommentStyle}>
+                <Ionicons
+                  name="chatbubble-outline"
+                  size={26}
+                  color={colors.text}
+                />
+              </Animated.View>
+            </TouchableOpacity>
+
+            <TouchableOpacity onPress={handleSharePress} style={styles.actionBtn}>
+              <Animated.View style={animatedShareStyle}>
+                <Ionicons
+                  name="paper-plane-outline"
+                  size={26}
+                  color={colors.text}
+                />
+              </Animated.View>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+    </Animated.View>
+  </View>
   );
 }
 
