@@ -6,6 +6,7 @@ import {
   FlatList,
   Alert,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   Modal,
   Dimensions,
   ScrollView,
@@ -147,6 +148,19 @@ export default function Project_Showcase({ navigation, route }) {
   const savePosts = async (newPosts) => {
     try { await AsyncStorage.setItem("posts", JSON.stringify(newPosts)); } 
     catch (error) { console.log("Error saving posts"); }
+  };
+
+  const deletePost = async (id) => {
+    try {
+      const updatedPosts = posts.filter((post) => post.id !== id);
+      setPosts(updatedPosts);
+      await savePosts(updatedPosts);
+      setMenuVisible(false);
+      setActivePostId(null);
+    } catch (error) {
+      console.log("Error deleting post:", error);
+      Alert.alert("Error", "Could not delete post.");
+    }
   };
 
   const WORKER_BASE_URL = "https://collect-worker.collect-media.workers.dev";
@@ -466,6 +480,31 @@ export default function Project_Showcase({ navigation, route }) {
           </KeyboardAvoidingView>
         </Modal>
       </SafeAreaView>
+
+      <Modal transparent={true} visible={menuVisible} animationType="fade">
+        <TouchableWithoutFeedback onPress={() => setMenuVisible(false)}>
+          <View style={styles.menuOverlay}>
+           <View style={[styles.menuBox, { backgroundColor: colors.card }]}>
+             <TouchableOpacity
+               style={styles.menuAction}
+                onPress={() => deletePost(activePostId)}
+              >
+                <Text style={styles.menuDeleteText}>Delete Post</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.menuAction}
+                onPress={() => setMenuVisible(false)}
+              >
+                <Text style={[styles.menuCancelText, { color: colors.text }]}>
+                  Cancel
+                </Text>
+             </TouchableOpacity>
+            </View>
+         </View>
+       </TouchableWithoutFeedback>
+      </Modal>
+
     </View>
   );
 }
@@ -528,6 +567,28 @@ const styles = StyleSheet.create({
     shadowRadius: 100,
     shadowOpacity: 0.8,
   },
+  menuOverlay: {
+  flex: 1,
+  backgroundColor: "rgba(0,0,0,0.4)",
+  justifyContent: "center",
+  alignItems: "center",
+},
+menuBox: {
+  padding: 20,
+  borderRadius: 15,
+  width: 200,
+},
+menuAction: {
+  padding: 10,
+},
+menuDeleteText: {
+  color: "red",
+  fontWeight: "bold",
+  textAlign: "center",
+},
+menuCancelText: {
+  textAlign: "center",
+},
   glassOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' },
   modernForm: { borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 25, height: height * 0.85 },
   formTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 25 },
