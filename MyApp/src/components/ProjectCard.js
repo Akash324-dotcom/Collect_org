@@ -128,6 +128,8 @@ export default function ProjectCard({
             isMuted={false}
             useNativeControls={false}
             volume={1.0}
+            onLoad={(status) => console.log("Video loaded:", status)}
+            onError={(error) => console.log("Video error:", error)}
           />
           <View style={styles.playOverlay}>
             <Ionicons name="play" size={40} color="rgba(255,255,255,0.7)" />

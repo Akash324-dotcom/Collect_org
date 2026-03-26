@@ -41,6 +41,8 @@ import ProjectDetailModal from "../components/ProjectDetailModal";
 import CommentsModal from "../components/CommentsModal";
 import PostInteractions from "../components/PostInteractions";
 
+import {uploadMediaToR2} from "../services/mediaUpload";
+
 const { height, width } = Dimensions.get('window');
 
 const INITIAL_POSTS = [
@@ -147,23 +149,66 @@ export default function Project_Showcase({ navigation, route }) {
     catch (error) { console.log("Error saving posts"); }
   };
 
+  const WORKER_BASE_URL = "https://collect-worker.collect-media.workers.dev";
+
   const handleAddNewPost = async () => {
     if (!selectedVideo || !description) {
       Alert.alert("Missing Info", "A demo video and description are required.");
       return;
     }
 
-    const newProject = {
-      id: Date.now().toString(),
+    try{
+      const userId = auth.currentUser?.uid;
+      if(!userId){
+        Alert.alert("Error", "user not logged in");
+        return;
+      }
+
+      console.log("Current user ID:", userId);
+      console.log("Selected video:", selectedVideo);
+      console.log("Selected photos:", selectedPhotos);
+
+      const uploadedVideo = await uploadMediaToR2({
+        fileUri: selectedVideo,
+        userId,
+        mimeType: selectedVideo.mimeType || "video/quicktime",
+      });
+
+      console.log("Uploaded video result:", uploadedVideo);
+
+      const uploadedPhotos = [];
+      for(const photoUri of selectedPhotos){
+        const uploadedPhoto = await uploadMediaToR2({
+          fileUri: photoUri,
+          userId,
+          mimeType: "image/jpeg",
+        });
+        console.log("Uploaded photo result:", uploadedPhoto);
+        uploadedPhotos.push(uploadedPhoto);
+      }
+      
+      const newProject = {
+      id: uploadedVideo.postId,
       user: currentUserName,
       userId: auth.currentUser?.uid,
       location: 'Halifax, NS',
-      videoUri: selectedVideo,
-      photos: selectedPhotos,
+      videoUri: `${WORKER_BASE_URL}/media/${encodeURIComponent(uploadedVideo.key)}`,
+      photos: uploadedPhotos.map(
+        (p) => `${WORKER_BASE_URL}/media/${encodeURIComponent(p.key)}`
+      ),
       description: description,
       languages: techStack.split(',').map(s => s.trim()),
       timestamp: new Date().toISOString(),
     };
+    
+    
+    console.log("Uploaded video key:", uploadedVideo.key);
+    console.log(
+      "Saved video URL:",
+      `${WORKER_BASE_URL}/media/${encodeURIComponent(uploadedVideo.key)}`
+    );
+    console.log("New project object:", newProject);
+
 
     const updatedPosts = [newProject, ...posts];
     setPosts(updatedPosts);
@@ -174,6 +219,13 @@ export default function Project_Showcase({ navigation, route }) {
     setDescription('');
     setTechStack('');
     setIsPostModalVisible(false);
+
+    Alert.alert("Success", "Project uploaded successfully");
+    }catch(error){
+      console.log("Upload error;", error);
+      Alert.alert("Upload failed", error.message || "Something went wrong");
+    }
+
   };
 
   const animatedFabStyle = useAnimatedStyle(() => ({
@@ -221,7 +273,7 @@ export default function Project_Showcase({ navigation, route }) {
       allowsEditing: true,
       quality: 1,
     });
-    if (!result.canceled) setSelectedVideo(result.assets[0].uri);
+    if (!result.canceled) setSelectedVideo(result.assets[0]);
   };
 
   const pickVideoFromLibrary = async () => {
@@ -230,7 +282,7 @@ export default function Project_Showcase({ navigation, route }) {
       allowsEditing: true,
       quality: 1,
     });
-    if (!result.canceled) setSelectedVideo(result.assets[0].uri);
+    if (!result.canceled) setSelectedVideo(result.assets[0]);
   };
 
   const pickPhotos = async () => {
@@ -362,7 +414,7 @@ export default function Project_Showcase({ navigation, route }) {
                   </View>
                   {selectedVideo && (
                     <View style={styles.modernPreview}>
-                      <Video source={{ uri: selectedVideo }} style={{ flex: 1 }} resizeMode={ResizeMode.CONTAIN} />
+                      <Video source={{ uri: selectedVideo.uri }} style={{ flex: 1 }} resizeMode={ResizeMode.CONTAIN} />
                       <TouchableOpacity style={styles.removeMedia} onPress={() => setSelectedVideo(null)}>
                         <Ionicons name="trash" size={18} color="white" />
                       </TouchableOpacity>
