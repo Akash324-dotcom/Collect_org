@@ -21,6 +21,7 @@ export default {
 
     // UPLOAD
     if (request.method === "POST" && url.pathname === "/upload") {
+      const uploadType = request.headers.get("x-upload-type") || "post";
       try {
         const rawContentType =
           request.headers.get("content-type") || "application/octet-stream";
@@ -50,8 +51,15 @@ export default {
           );
         }
 
-      const postId = crypto.randomUUID();
-      const key = `users/${userId}/posts/${postId}/original.${ext}`;
+      let key;
+      let postId = null;
+
+      if(uploadType === "profile-picture"){
+        key = `users/${userId}/profile/profile-picture.${ext}`;
+      }else{
+        postId = crypto.randomUUID();
+        key = `users/${userId}/posts/${postId}/original.${ext}`;
+      }
 
       await env.MEDIA_BUCKET.put(key, request.body, {
         httpMetadata: {
@@ -186,6 +194,6 @@ function corsHeaders() {
   return {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, x-user-id, Range",
+    "Access-Control-Allow-Headers": "Content-Type, x-user-id, x-upload-type, Range",
   };
 }

@@ -118,6 +118,7 @@ export default function ProfileScreen({ navigation }) {
     github: "",
     linkedin: "",
     bio: "",
+    profilePictureUrl: "",
   });
 
    const {
@@ -197,7 +198,7 @@ export default function ProfileScreen({ navigation }) {
       aspect: [1, 1],
       quality: 1,
     });
-    if (!result.canceled) setImage(result.assets[0].uri);
+    if (!result.canceled) setImage(result.assets[0]);
   };
 
   const pickFromGallery = async () => {
@@ -211,7 +212,7 @@ export default function ProfileScreen({ navigation }) {
       aspect: [1, 1],
       quality: 1,
     });
-    if (!result.canceled) setImage(result.assets[0].uri);
+    if (!result.canceled) setImage(result.assets[0]);
   };
 
   // function to update profile information in firebase
@@ -225,23 +226,56 @@ export default function ProfileScreen({ navigation }) {
 
       const docRef = doc(db, "users", user.uid);
 
+      let updatedProfile = { ...profile };
+
+      if (image?.uri) {
+        const uploadedUrl = await uploadProfilePicture(image, user.uid);
+        updatedProfile.profilePictureUrl = uploadedUrl;
+      }
+
       await setDoc(
         docRef,
         {
-          ...profile,
+          ...updatedProfile,
           updatedAt: serverTimestamp(),
         },
         { merge: true }
       );
 
+      setProfile(updatedProfile);
+      setImage(null);
+
       Alert.alert("Success", "Profile updated successfully!");
     } catch (error) {
+        console.log("Error saving profile:", error);
+        setIsEditing(true);
         console.log("Error saving profile:", error);
 
       // if save failed, put them back into edit mode
       setIsEditing(true);
       Alert.alert("Error", "Could not save profile.");
     }
+};
+const uploadProfilePicture = async (asset, userId) => {
+  const response = await fetch(asset.uri);
+  const blob = await response.blob();
+
+  const uploadRes = await fetch("https://collect-worker.collect-media.workers.dev/upload", {
+    method: "POST",
+    headers: {
+      "Content-Type": asset.mimeType || "image/jpeg",
+      "x-user-id": userId,
+      "x-upload-type": "profile-picture",
+    },
+    body: blob,
+  });
+
+  if (!uploadRes.ok) {
+    throw new Error("Failed to upload profile picture");
+  }
+
+  const data = await uploadRes.json();
+  return data.mediaUrl;
 };
 
   //delete post function
@@ -273,9 +307,15 @@ const handleEditPress = () => {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.imageContainer}>
         <View style={styles.imageWrapper}>
-          <Image
-            source={image ? { uri: image } : { uri: "https://placedog.net/500/500" }}
-            style={styles.profileImage}
+             <Image
+              source={
+                image?.uri
+                  ? { uri: image.uri }
+                  : profile.profilePictureUrl
+                  ? { uri: profile.profilePictureUrl }
+                  : { uri: "https://placedog.net/500/500" }
+              }
+              style={styles.profileImage}
           />
           <TouchableOpacity
             style={[styles.editButton, { backgroundColor: colors.primary }]}
