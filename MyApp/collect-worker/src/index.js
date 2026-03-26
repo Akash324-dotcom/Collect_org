@@ -12,6 +12,14 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    // CORS preflight
+    if (request.method === "OPTIONS") {
+      return new Response(null, {
+        headers: corsHeaders(),
+      });
+    }
+
+    // UPLOAD
     if (request.method === "POST" && url.pathname === "/upload") {
       try {
         const contentType =
@@ -31,42 +39,95 @@ export default {
         await env.MEDIA_BUCKET.put(key, request.body, {
           httpMetadata: {
             contentType,
+            contentDisposition: "inline",
           },
         });
 
-        return Response.json({ success: true, key, postId });
+        const mediaUrl = `${url.origin}/media/${encodeURIComponent(key)}`;
+
+        return Response.json(
+          {
+            success: true,
+            key,
+            postId,
+            mediaUrl,
+            contentType,
+          },
+          {
+            headers: corsHeaders(),
+          }
+        );
       } catch (error) {
         return Response.json(
-          { success: false, error: "Upload failed" },
-          { status: 500 }
+          {
+            success: false,
+            error: "Upload failed",
+            details: String(error),
+          },
+          {
+            status: 500,
+            headers: corsHeaders(),
+          }
         );
       }
     }
 
-if (request.method === "GET" && url.pathname.startsWith("/media/")) {
+    // GET / HEAD MEDIA
+if (
+  (request.method === "GET" || request.method === "HEAD") &&
+  url.pathname.startsWith("/media/")
+) {
   try {
     const rawPath = url.pathname.replace("/media/", "");
     const key = decodeURIComponent(rawPath);
-    const object = await env.MEDIA_BUCKET.get(key);
 
-    if (!object) {
-      return Response.json(
-        {
-          success: false,
-          error: "Object not found",
-          lookedForKey: key,
-          rawPath,
-        },
-        { status: 404 }
-      );
+    const rangeHeader = request.headers.get("range");
+    let object;
+
+    if (rangeHeader) {
+      object = await env.MEDIA_BUCKET.get(key, {
+        range: request.headers,
+      });
+    } else {
+      object = await env.MEDIA_BUCKET.get(key);
     }
 
-    return new Response(object.body, {
-      headers: {
-        "Content-Type":
-          object.httpMetadata?.contentType || "application/octet-stream",
-        "Access-Control-Allow-Origin": "*",
-      },
+    if (!object) {
+      return new Response("Not found", { status: 404 });
+    }
+
+    const headers = new Headers();
+    object.writeHttpMetadata(headers);
+
+    headers.set("Access-Control-Allow-Origin", "*");
+    headers.set("Access-Control-Allow-Methods", "GET, HEAD, POST, OPTIONS");
+    headers.set("Access-Control-Allow-Headers", "Content-Type, x-user-id, Range");
+    headers.set("Accept-Ranges", "bytes");
+    headers.set("Content-Disposition", "inline");
+
+    if (!headers.get("Content-Type")) {
+      headers.set("Content-Type", "application/octet-stream");
+    }
+
+    if (object.range) {
+      const offset = object.range.offset ?? 0;
+      const length = object.range.length ?? object.size;
+      const end = offset + length - 1;
+
+      headers.set("Content-Range", `bytes ${offset}-${end}/${object.size}`);
+      headers.set("Content-Length", String(length));
+
+      return new Response(request.method === "HEAD" ? null : object.body, {
+        status: 206,
+        headers,
+      });
+    }
+
+    headers.set("Content-Length", String(object.size));
+
+    return new Response(request.method === "HEAD" ? null : object.body, {
+      status: 200,
+      headers,
     });
   } catch (error) {
     return Response.json(
@@ -79,5 +140,15 @@ if (request.method === "GET" && url.pathname.startsWith("/media/")) {
     );
   }
 }
+
+    return new Response("Not found", { status: 404 });
   },
 };
+
+function corsHeaders() {
+  return {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, x-user-id, Range",
+  };
+}
