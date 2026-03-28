@@ -199,6 +199,11 @@ export default function ProjectCard({
           >
             {item.description}
           </Text>
+          {item.uploading && (
+          <Text style={{ color: "orange", marginTop: 6, fontWeight: "600" }}>
+            Uploading...
+          </Text>
+        )}
         </View>
       </Pressable>
 

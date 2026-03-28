@@ -21,13 +21,21 @@ import { Video, ResizeMode } from 'expo-av';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from "expo-image-manipulator";
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { auth, db } from "../../firebaseConfig";
 import { doc, getDoc } from "firebase/firestore";
 import { useFocusEffect } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
+import { 
+  collection, 
+  addDoc, 
+  serverTimestamp,
+  getDocs,
+  query,
+  orderBy,
+  deleteDoc,
+  onSnapshot
+} from "firebase/firestore";
 
-// 1. Animation Imports
 import Animated, { 
   FadeInDown, 
   Layout, 
@@ -94,13 +102,11 @@ export default function Project_Showcase({ navigation, route }) {
     loadComments,
   } = PostInteractions(currentUserName);
 
-  // 2. SCROLL HANDLER (Capture scroll position for parallax)
   const scrollHandler = useAnimatedScrollHandler((event) => {
     scrollY.value = event.contentOffset.y;
   });
 
 
-  // 3. PARALLAX BLOB STYLES
   const blob1Style = useAnimatedStyle(() => ({
     transform: [
         { translateY: -scrollY.value * 0.15 }, 
@@ -131,20 +137,31 @@ export default function Project_Showcase({ navigation, route }) {
     fabScale.value = withSpring(1, { damping: 12 });
   }, []);
 
-  useFocusEffect(
-    useCallback(() => {
-      loadPosts();
-      loadLikes();
-      loadComments();
-    }, [])
-  );
+  useEffect(() => {
+    const q = query(collection(db, "posts"), orderBy("createdAt", "desc"));
 
-  const loadPosts = async () => {
-    try {
-      const storedPosts = await AsyncStorage.getItem("posts");
-      setPosts(storedPosts ? JSON.parse(storedPosts) : INITIAL_POSTS);
-    } catch (error) { console.log("Error loading posts"); }
-  };
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const fetchedPosts = snapshot.docs.map((docSnap) => {
+        const data = docSnap.data();
+
+        return {
+          id: docSnap.id,
+          user: data.userName,
+          userId: data.userId,
+          description: data.description,
+          languages: data.techStack || [],
+          videoUri: data.videoUrl,
+          photos: data.photos || [],
+          location: "Halifax, NS",
+          timestamp: data.createdAt?.toDate()?.toISOString(),
+        };
+      });
+
+      setPosts(fetchedPosts);
+    });
+
+    return () => unsubscribe();
+  }, []);
 
   const savePosts = async (newPosts) => {
     try { await AsyncStorage.setItem("posts", JSON.stringify(newPosts)); } 
@@ -153,9 +170,10 @@ export default function Project_Showcase({ navigation, route }) {
 
   const deletePost = async (id) => {
     try {
-      const updatedPosts = posts.filter((post) => post.id !== id);
-      setPosts(updatedPosts);
-      await savePosts(updatedPosts);
+      await deleteDoc(doc(db, "posts", id));
+
+      setPosts((prev) => prev.filter((post) => post.id !== id));
+
       setMenuVisible(false);
       setActivePostId(null);
     } catch (error) {
@@ -166,88 +184,97 @@ export default function Project_Showcase({ navigation, route }) {
 
   const WORKER_BASE_URL = "https://collect-worker.collect-media.workers.dev";
 
-  const handleAddNewPost = async () => {
+  const handleAddNewPost = () => {
     if (!selectedVideo || !description) {
       Alert.alert("Missing Info", "A demo video and description are required.");
       return;
     }
 
-    try{
-      const userId = auth.currentUser?.uid;
-      if(!userId){
-        Alert.alert("Error", "user not logged in");
-        return;
-      }
-
-      console.log("Current user ID:", userId);
-      console.log("Selected video:", selectedVideo);
-      console.log("Selected photos:", selectedPhotos);
-
-      const uploadedVideo = await uploadMediaToR2({
-        fileUri: selectedVideo,
-        userId,
-        mimeType: selectedVideo.mimeType || "video/quicktime",
-      });
-
-      console.log("Uploaded video result:", uploadedVideo);
-
-      const uploadedPhotos = [];
-      for (const photo of selectedPhotos) {
-        const convertedPhoto = await ImageManipulator.manipulateAsync(
-          photo.uri,
-          [],
-          {
-            compress: 0.9,
-            format: ImageManipulator.SaveFormat.JPEG,
-          }
-        );
-
-        const uploadedPhoto = await uploadMediaToR2({
-          fileUri: convertedPhoto.uri,
-          userId,
-          mimeType: "image/jpeg",
-        });
-
-        uploadedPhotos.push(uploadedPhoto);
-      }
-      
-      const newProject = {
-      id: uploadedVideo.postId,photos: uploadedPhotos.map((p) => p.mediaUrl),
-      user: currentUserName,
-      userId: auth.currentUser?.uid,
-      location: 'Halifax, NS',
-      videoUri: uploadedVideo.mediaUrl,
-      photos: uploadedPhotos.map((p) => p.mediaUrl),
-      description: description,
-      languages: techStack.split(',').map(s => s.trim()),
-      timestamp: new Date().toISOString(),
-    };
-    
-    
-    console.log("Uploaded video key:", uploadedVideo.key);
-    console.log(
-      "Saved video URL:",
-      `${WORKER_BASE_URL}/media/${encodeURIComponent(uploadedVideo.key)}`
-    );
-    console.log("New project object:", newProject);
-
-
-    const updatedPosts = [newProject, ...posts];
-    setPosts(updatedPosts);
-    await savePosts(updatedPosts);
-
-    setSelectedVideo(null);
-    setSelectedPhotos([]);
-    setDescription('');
-    setTechStack('');
-    setIsPostModalVisible(false);
-
-    Alert.alert("Success", "Project uploaded successfully");
-    }catch(error){
-      console.log("Upload error;", error);
-      Alert.alert("Upload failed", error.message || "Something went wrong");
+    const userId = auth.currentUser?.uid;
+    if (!userId) {
+      Alert.alert("Error", "User not logged in");
+      return;
     }
 
+    const tempId = "temp-" + Date.now();
+
+    const tempPost = {
+      id: tempId,
+      user: currentUserName,
+      userId,
+      description,
+      languages: techStack.split(',').map(s => s.trim()).filter(Boolean),
+      videoUri: selectedVideo.uri,
+      photos: selectedPhotos.map(p => p.uri),
+      location: "Halifax, NS",
+      timestamp: new Date().toISOString(),
+      uploading: true
+    };
+
+    setPosts(prev => [tempPost, ...prev]);
+
+    setIsPostModalVisible(false);
+    setSelectedVideo(null);
+    setSelectedPhotos([]);
+    setDescription("");
+    setTechStack("");
+
+    uploadInBackground(tempId, selectedVideo, selectedPhotos, userId);
+  };
+
+  const uploadInBackground = async (tempId, video, photos, userId) => {
+    try {
+      const uploadedVideo = await uploadMediaToR2({
+        fileUri: video.uri,
+        userId,
+        mimeType: video.mimeType || "video/quicktime",
+      });
+
+      const uploadedPhotos = await Promise.all(
+        photos.map(async (photo) => {
+          const converted = await ImageManipulator.manipulateAsync(
+            photo.uri,
+            [],
+            { compress: 0.9, format: ImageManipulator.SaveFormat.JPEG }
+          );
+
+          return await uploadMediaToR2({
+            fileUri: converted.uri,
+            userId,
+            mimeType: "image/jpeg",
+          });
+        })
+      );
+
+      const postData = {
+        userId,
+        userName: currentUserName,
+        description,
+        techStack: techStack.split(',').map(s => s.trim()).filter(Boolean),
+        videoUrl: uploadedVideo.mediaUrl,
+        photos: uploadedPhotos.map(p => p.mediaUrl),
+        mediaCount: 1 + uploadedPhotos.length,
+        createdAt: serverTimestamp(),
+      };
+
+      await addDoc(collection(db, "posts"), postData);
+
+      setPosts(prev =>
+        prev.map(p =>
+          p.id === tempId
+            ? {
+                ...p,
+                videoUri: uploadedVideo.mediaUrl,
+                photos: uploadedPhotos.map(p => p.mediaUrl),
+                uploading: false
+              }
+            : p
+        )
+      );
+
+    } catch (error) {
+      console.log("Upload error:", error);
+    }
   };
 
   const animatedFabStyle = useAnimatedStyle(() => ({
@@ -293,9 +320,19 @@ export default function Project_Showcase({ navigation, route }) {
     const result = await ImagePicker.launchCameraAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Videos,
       allowsEditing: true,
-      quality: 1,
+      quality: 0.5,
     });
-    if (!result.canceled) setSelectedVideo(result.assets[0]);
+
+    if (!result.canceled) {
+      const video = result.assets[0];
+
+      if (video.fileSize && video.fileSize > 50 * 1024 * 1024) {
+        Alert.alert("Video too large", "Please select under 50MB");
+        return;
+      }
+
+      setSelectedVideo(video);
+    }
   };
 
   const pickVideoFromLibrary = async () => {
