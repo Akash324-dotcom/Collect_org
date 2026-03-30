@@ -361,7 +361,7 @@ const handleEditPress = () => {
         ]}
       >
         <TouchableOpacity onPress={() => navigation?.openDrawer()}>
-          <Text style={[styles.menuIcon, { color: colors.text }]}>☰</Text>
+          <Ionicons name="menu-outline" size={30} color={colors.text} />
         </TouchableOpacity>
 
         <Text style={[styles.headerTitle, { color: colors.text }]}>My Profile</Text>

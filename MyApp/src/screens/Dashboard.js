@@ -82,7 +82,7 @@ const Dashboard = ({ navigation }) => {
             style={styles.menuButton} 
             onPress={() => navigation.openDrawer()}
           >
-            <Text style={[styles.menuIcon, { color: colors.text }]}>≡</Text>
+            <Ionicons name="menu-outline" size={30} color={colors.text} />
           </TouchableOpacity>
 
           <Animated.ScrollView 
