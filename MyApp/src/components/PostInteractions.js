@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
 import { Share, Alert } from "react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Linking from "expo-linking";
+import { auth, db } from "../../firebaseConfig";
+import {
+  doc,
+  getDoc,
+  updateDoc,
+  arrayUnion,
+  arrayRemove,
+} from "firebase/firestore";
 
 export default function PostInteractions(currentUserName) {
   const [likedPosts, setLikedPosts] = useState({});
@@ -10,61 +17,45 @@ export default function PostInteractions(currentUserName) {
   const [commentText, setCommentText] = useState("");
   const [activeCommentPost, setActiveCommentPost] = useState(null);
 
-  useEffect(() => {
-    loadLikes();
-    loadComments();
-  }, []);
-
-   const loadLikes = async () => {
-    try {
-      const storedLikes = await AsyncStorage.getItem("likes");
-      if (storedLikes) {
-        setLikedPosts(JSON.parse(storedLikes));
-      } else {
-        setLikedPosts({});
-      }
-    } catch (error) {
-      console.log("Error loading likes:", error);
-    }
-  };
-
-  const saveLikes = async (likes) => {
-    try {
-      await AsyncStorage.setItem("likes", JSON.stringify(likes));
-    } catch (error) {
-      console.log("Error saving likes:", error);
-    }
-  };
+  const currentUserId = auth.currentUser?.uid;
 
   // Function to toggle like button
-  const toggleLike = async (id) => {
-    const updatedLikes = {
-      ...likedPosts,
-      [id]: !likedPosts[id],
-    };
-    setLikedPosts(updatedLikes);
-    await saveLikes(updatedLikes);
-  };
-
-  const loadComments = async () => {
+  const toggleLike = async (postId) => {
     try {
-      const storedComments = await AsyncStorage.getItem("comments");
-      if (storedComments) {
-        setCommentsByPost(JSON.parse(storedComments));
+      if (!currentUserId) return;
+
+      const postRef = doc(db, "posts", postId);
+      const postSnap = await getDoc(postRef);
+
+      if (!postSnap.exists()) return;
+
+      const postData = postSnap.data();
+      const likes = postData.likes || [];
+
+      const hasLiked = likes.includes(currentUserId);
+
+      if (hasLiked) {
+        await updateDoc(postRef, {
+          likes: arrayRemove(currentUserId),
+        });
       } else {
-        setCommentsByPost({});
+        await updateDoc(postRef, {
+          likes: arrayUnion(currentUserId),
+        });
       }
+
+      setLikedPosts((prev) => ({
+        ...prev,
+        [postId]: !hasLiked,
+      }));
     } catch (error) {
-      console.log("Error loading comments:", error);
+      console.log("Error toggling like:", error);
     }
   };
 
-  const saveComments = async (comments) => {
-    try {
-      await AsyncStorage.setItem("comments", JSON.stringify(comments));
-    } catch (error) {
-      console.log("Error saving comments:", error);
-    }
+  const isPostLiked = (post) => {
+    if (!currentUserId) return false;
+    return post.likes?.includes(currentUserId);
   };
 
   // Function to share post
@@ -84,9 +75,23 @@ export default function PostInteractions(currentUserName) {
   };
 
   // Function to open comments modal
-  const openComments = (post) => {
-    setActiveCommentPost(post);
-    setIsCommentsVisible(true);
+  const openComments = async (post) => {
+    try {
+      const postRef = doc(db, "posts", post.id);
+      const snap = await getDoc(postRef);
+
+      const comments = snap.data()?.comments || [];
+
+      setCommentsByPost((prev) => ({
+        ...prev,
+        [post.id]: comments,
+      }));
+
+      setActiveCommentPost(post);
+      setIsCommentsVisible(true);
+    } catch (error) {
+      console.log("Error loading comments:", error);
+    }
   };
 
   // Function to close comments modal
@@ -98,33 +103,42 @@ export default function PostInteractions(currentUserName) {
 
    // Function to add comment on post
   const addComment = async () => {
-    if (!activeCommentPost) return;
+    if (!activeCommentPost || !currentUserId) return;
 
     const text = commentText.trim();
     if (!text) return;
 
-    const newComment = {
-      id: Date.now().toString(),
-      user: currentUserName || "User",
-      text,
-      time: new Date().toLocaleString(),
-    };
+    try {
+      const postRef = doc(db, "posts", activeCommentPost.id);
 
-    const updatedComments = {
-      ...commentsByPost,
-      [activeCommentPost.id]: [
-        newComment,
-        ...(commentsByPost[activeCommentPost.id] ?? []),
-      ],
-    };
+      const newComment = {
+        userId: currentUserId,
+        userName: currentUserName || "User",
+        text: text,
+        time: new Date().toISOString(),
+      };
 
-    setCommentsByPost(updatedComments);
-    await saveComments(updatedComments);
-    setCommentText("");
+      await updateDoc(postRef, {
+        comments: arrayUnion(newComment),
+      });
+
+      setCommentsByPost((prev) => ({
+        ...prev,
+        [activeCommentPost.id]: [
+          newComment,
+          ...(prev[activeCommentPost.id] ?? []),
+        ],
+      }));
+
+      setCommentText("");
+    } catch (error) {
+      console.log("Error adding comment:", error);
+    }
   };
 
   return {
     likedPosts,
+    isPostLiked,
     commentsByPost,
     isCommentsVisible,
     commentText,
@@ -135,7 +149,5 @@ export default function PostInteractions(currentUserName) {
     openComments,
     closeComments,
     addComment,
-    loadLikes,
-    loadComments,
   };
 }
