@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -7,23 +7,22 @@ import {
   StyleSheet,
   TouchableOpacity,
 } from "react-native";
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../../App";
 import { auth, db } from "../../firebaseConfig";
-import { doc, getDoc } from "firebase/firestore";
-import { useFocusEffect, DrawerActions } from "@react-navigation/native";
+import { doc, getDoc, collection, onSnapshot } from "firebase/firestore";
 
 import ProjectCard from "../components/ProjectCard";
 import ProjectDetailModal from "../components/ProjectDetailModal";
 import CommentsModal from "../components/CommentsModal";
 import PostInteractions from "../components/PostInteractions";
 
-export default function SearchScreen({ route, navigation }) {
+export default function SearchScreen({ navigation }) {
   const { colors, isDarkMode, toggleTheme } = useTheme();
-  const { posts } = route.params;
 
   const [query, setQuery] = useState("");
+  const [posts, setPosts] = useState([]);
   const [selectedProject, setSelectedProject] = useState(null);
   const [currentUserName, setCurrentUserName] = useState("");
 
@@ -43,31 +42,40 @@ export default function SearchScreen({ route, navigation }) {
     loadComments,
   } = PostInteractions(currentUserName);
 
-  // Load current user name
-  React.useEffect(() => {
-    const loadCurrentUserName = async () => {
-      try {
-        const userRef = doc(db, "users", auth.currentUser.uid);
-        const userSnap = await getDoc(userRef);
+  useEffect(() => {
+    const unsubscribe = onSnapshot(collection(db, "posts"), (snapshot) => {
+      const fetchedPosts = snapshot.docs.map((docSnap) => {
+        const data = docSnap.data();
+        return {
+          id: docSnap.id,
+          user: data.userName,
+          userId: data.userId,
+          description: data.description,
+          languages: data.techStack || [],
+          videoUri: data.videoUrl,
+          photos: data.photos || [],
+          location: "Halifax, NS",
+        };
+      });
 
-        if (userSnap.exists()) {
-          setCurrentUserName(userSnap.data().name);
-        }
-      } catch (error) {
-        console.log("Error loading current user name:", error);
+      setPosts(fetchedPosts);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    const loadUser = async () => {
+      try {
+        const snap = await getDoc(doc(db, "users", auth.currentUser.uid));
+        if (snap.exists()) setCurrentUserName(snap.data().name);
+      } catch (e) {
+        console.log(e);
       }
     };
 
-    loadCurrentUserName();
+    loadUser();
   }, []);
-
-  // Reload likes/comments when screen opens
-  useFocusEffect(
-    React.useCallback(() => {
-      loadLikes();
-      loadComments();
-    }, [loadLikes, loadComments])
-  );
 
   const filteredPosts = posts.filter((post) => {
     const text = query.toLowerCase();
@@ -81,17 +89,12 @@ export default function SearchScreen({ route, navigation }) {
   });
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
 
-      {/* Header */}
-      <View
-        style={[
-          styles.header,
-          { backgroundColor: colors.card, borderBottomColor: colors.border },
-        ]}
-      >
+      {/* HEADER */}
+      <View style={[styles.header, { backgroundColor: colors.card }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={30} color={colors.text} />
+          <Ionicons name="arrow-back" size={26} color={colors.text} />
         </TouchableOpacity>
 
         <Text style={[styles.headerTitle, { color: colors.text }]}>
@@ -101,25 +104,36 @@ export default function SearchScreen({ route, navigation }) {
         <TouchableOpacity onPress={toggleTheme}>
           <Ionicons
             name={isDarkMode ? "sunny" : "moon"}
-            size={24}
+            size={22}
             color={colors.primary}
           />
         </TouchableOpacity>
       </View>
 
-      {/* Search Input */}
-      <TextInput
-        placeholder="Search projects..."
-        placeholderTextColor={colors.subtext}
+      <View
         style={[
-          styles.searchInput,
-          { backgroundColor: colors.inputBg, color: colors.text },
+          styles.searchContainer,
+          { backgroundColor: colors.card, borderColor: colors.border },
         ]}
-        value={query}
-        onChangeText={setQuery}
-      />
+      >
+        <Ionicons name="search" size={18} color={colors.subtext} />
 
-      {/* Results */}
+        <TextInput
+          placeholder="Search projects, users, tech..."
+          placeholderTextColor={colors.subtext}
+          style={[styles.searchInput, { color: colors.text }]}
+          value={query}
+          onChangeText={setQuery}
+        />
+
+        {query.length > 0 && (
+          <TouchableOpacity onPress={() => setQuery("")}>
+            <Ionicons name="close-circle" size={18} color={colors.subtext} />
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {/* RESULTS */}
       <FlatList
         data={filteredPosts}
         keyExtractor={(item) => item.id}
@@ -127,37 +141,28 @@ export default function SearchScreen({ route, navigation }) {
           <ProjectCard
             item={item}
             colors={colors}
-
-            // CLICKABLE POST
             onPress={() => setSelectedProject(item)}
-
-            // ENABLE ACTIONS
             showActions={true}
-
             liked={!!likedPosts[item.id]}
             onLike={() => toggleLike(item.id)}
             onShare={() => sharePost(item)}
             onComment={() => openComments(item)}
-
             disableAutoPlay={!!selectedProject}
           />
         )}
         ListEmptyComponent={
-          <Text
-            style={{
-              color: colors.subtext,
-              textAlign: "center",
-              marginTop: 40,
-            }}
-          >
-            No results found
-          </Text>
+          <View style={{ alignItems: "center", marginTop: 60 }}>
+            <Ionicons name="search-outline" size={40} color={colors.subtext} />
+            <Text style={{ color: colors.subtext, marginTop: 10 }}>
+              No results found
+            </Text>
+          </View>
         }
         contentContainerStyle={{ paddingBottom: 40 }}
         showsVerticalScrollIndicator={false}
       />
 
-      {/* Project Modal */}
+      {/* MODALS */}
       <ProjectDetailModal
         visible={!!selectedProject}
         project={selectedProject}
@@ -165,7 +170,6 @@ export default function SearchScreen({ route, navigation }) {
         colors={colors}
       />
 
-      {/* Comments Modal */}
       <CommentsModal
         visible={isCommentsVisible}
         onClose={closeComments}
@@ -180,26 +184,28 @@ export default function SearchScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 20,
-    paddingVertical: 15,
-    borderBottomWidth: 1,
+    padding: 20,
   },
-
   headerTitle: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: "bold",
   },
-
+  searchContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginHorizontal: 15,
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 8,
+  },
   searchInput: {
-    borderRadius: 12,
-    padding: 12,
-    fontSize: 16,
-    margin: 15,
+    flex: 1,
+    fontSize: 15,
   },
 });
