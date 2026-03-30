@@ -84,6 +84,7 @@ export default function Project_Showcase({ navigation, route }) {
   const [selectedPhotos, setSelectedPhotos] = useState([]);
   const [currentUserName, setCurrentUserName] = useState("");
 
+
   // --- ANIMATION VALUES ---
   const fabScale = useSharedValue(0);
   const scrollY = useSharedValue(0);
@@ -100,8 +101,7 @@ export default function Project_Showcase({ navigation, route }) {
     openComments,
     closeComments,
     addComment,
-    loadLikes,
-    loadComments,
+    isPostLiked,
   } = PostInteractions(currentUserName);
 
   const scrollHandler = useAnimatedScrollHandler((event) => {
@@ -387,7 +387,7 @@ export default function Project_Showcase({ navigation, route }) {
           }
         }}
         showActions={true}
-        liked={!!likedPosts[item.id]}
+        liked={isPostLiked(item) || !!likedPosts[item.id]}
         onLike={() => toggleLike(item.id)}
         onShare={() => sharePost(item)}
         onComment={() => openComments(item)}
