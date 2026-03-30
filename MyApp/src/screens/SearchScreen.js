@@ -38,8 +38,7 @@ export default function SearchScreen({ navigation }) {
     openComments,
     closeComments,
     addComment,
-    loadLikes,
-    loadComments,
+    isPostLiked,
   } = PostInteractions(currentUserName);
 
   useEffect(() => {
@@ -55,6 +54,8 @@ export default function SearchScreen({ navigation }) {
           videoUri: data.videoUrl,
           photos: data.photos || [],
           location: "Halifax, NS",
+          likes: data.likes || [],
+          comments: data.comments || []
         };
       });
 
@@ -143,7 +144,7 @@ export default function SearchScreen({ navigation }) {
             colors={colors}
             onPress={() => setSelectedProject(item)}
             showActions={true}
-            liked={!!likedPosts[item.id]}
+            liked={isPostLiked(item) || !!likedPosts[item.id]}
             onLike={() => toggleLike(item.id)}
             onShare={() => sharePost(item)}
             onComment={() => openComments(item)}
