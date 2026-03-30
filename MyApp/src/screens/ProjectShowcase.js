@@ -154,6 +154,8 @@ export default function Project_Showcase({ navigation, route }) {
           photos: data.photos || [],
           location: "Halifax, NS",
           timestamp: data.createdAt?.toDate()?.toISOString(),
+          likes: data.likes || [],
+          comments: data.comments || [],
         };
       });
       setPosts(fetchedPosts);
@@ -268,6 +270,8 @@ export default function Project_Showcase({ navigation, route }) {
         photos: uploadedPhotos.map(p => p.mediaUrl),
         mediaCount: 1 + uploadedPhotos.length,
         createdAt: serverTimestamp(),
+        likes: [],
+        comments: [],
       };
 
       await addDoc(collection(db, "posts"), postData);
