@@ -58,6 +58,10 @@ export default function PostInteractions(currentUserName) {
     return post.likes?.includes(currentUserId);
   };
 
+  const getLikeCount = (post) => {
+    return post.likes?.length || 0;
+  };
+
   // Function to share post
   const sharePost = async (post) => {
     try {
@@ -135,6 +139,7 @@ export default function PostInteractions(currentUserName) {
   return {
     likedPosts,
     isPostLiked,
+    getLikeCount,
     commentsByPost,
     isCommentsVisible,
     commentText,

@@ -32,6 +32,9 @@ import {
 import { useTheme } from "../../App";
 import ProjectCard from "../components/ProjectCard";
 import ProjectDetailModal from "../components/ProjectDetailModal";
+import CommentsModal from "../components/CommentsModal";
+import PostInteractions from "../components/PostInteractions";
+
 
 const { width } = Dimensions.get("window");
 
@@ -51,6 +54,21 @@ export default function ProfileScreen({ navigation }) {
     bio: "",
   });
   const [image, setImage] = useState(null);
+
+  const {
+    likedPosts,
+    commentsByPost,
+    isCommentsVisible,
+    commentText,
+    setCommentText,
+    activeCommentPost,
+    toggleLike,
+    sharePost,
+    openComments,
+    closeComments,
+    addComment,
+    isPostLiked,
+  } = PostInteractions(profile.name || auth.currentUser?.displayName || "User");
 
   // FETCH PROFILE
   useEffect(() => {
@@ -88,6 +106,8 @@ export default function ProfileScreen({ navigation }) {
           description: data.description,
           videoUri: data.videoUrl,
           photos: data.photos || [],
+          likes: data.likes || [],
+          comments: data.comments || [],
         };
       });
       setMyPosts(posts);
@@ -174,6 +194,12 @@ export default function ProfileScreen({ navigation }) {
       item={item}
       colors={colors}
       onPress={() => setSelectedProject(item)}
+      showActions={true}
+      liked={isPostLiked(item) || !!likedPosts[item.id]}
+      onLike={() => toggleLike(item.id)}
+      likeCount={item.likes?.length || 0}
+      onShare={() => sharePost(item)}
+      onComment={() => openComments(item)}
     />
   );
 
@@ -323,6 +349,16 @@ export default function ProfileScreen({ navigation }) {
         visible={!!selectedProject}
         project={selectedProject}
         onClose={() => setSelectedProject(null)}
+        colors={colors}
+      />
+
+      <CommentsModal
+        visible={isCommentsVisible}
+        onClose={closeComments}
+        comments={myPosts.find((p) => p.id === activeCommentPost?.id)?.comments ?? []}
+        commentText={commentText}
+        setCommentText={setCommentText}
+        onSubmit={addComment}
         colors={colors}
       />
     </SafeAreaView>

@@ -20,6 +20,7 @@ export default function ProjectCard({
   onUserPress,
   showActions = false,
   liked = false,
+  likeCount = 0,
   onLike,
   onShare,
   onComment,
@@ -239,6 +240,9 @@ export default function ProjectCard({
                   color={liked ? "#ff2d55" : colors.text}
                 />
               </Animated.View>
+              <Text style={[styles.likeCountText, { color: colors.text }]}>
+                {likeCount}
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity onPress={handleCommentPress} style={styles.actionBtn}>
@@ -373,5 +377,9 @@ const styles = StyleSheet.create({
   actionBtn: { 
     justifyContent: 'center', 
     alignItems: 'center' 
+  },
+  likeCountText: {
+    fontSize: 15,
+    fontWeight: "600",
   },
 });
