@@ -111,9 +111,12 @@ export default function PostInteractions(currentUserName) {
     try {
       const postRef = doc(db, "posts", activeCommentPost.id);
 
+      const displayName = currentUserName || auth.currentUser?.displayName || "User";
+
       const newComment = {
+        id: `comm-${Date.now()}-${currentUserId}`,
         userId: currentUserId,
-        userName: currentUserName || "User",
+        userName: displayName,
         text: text,
         time: new Date().toISOString(),
       };
@@ -122,14 +125,7 @@ export default function PostInteractions(currentUserName) {
         comments: arrayUnion(newComment),
       });
 
-      setCommentsByPost((prev) => ({
-        ...prev,
-        [activeCommentPost.id]: [
-          newComment,
-          ...(prev[activeCommentPost.id] ?? []),
-        ],
-      }));
-
+      
       setCommentText("");
     } catch (error) {
       console.log("Error adding comment:", error);
