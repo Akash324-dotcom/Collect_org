@@ -14,6 +14,30 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
+
+function formatCommentTime(timestamp) {
+  if (!timestamp) return "";
+
+  let date;
+
+  if (typeof timestamp === "string") {
+    date = new Date(timestamp);
+  } else if (timestamp?.toDate) {
+    date = timestamp.toDate(); 
+  } else {
+    date = new Date(timestamp);
+  }
+
+  return date.toLocaleString("en-US", {
+    month: "short", 
+    day: "numeric",  
+    year: "numeric", 
+    hour: "numeric", 
+    minute: "2-digit",
+    hour12: true,     
+  });
+}
+
 export default function CommentsModal({
   visible,
   onClose,
@@ -65,7 +89,7 @@ export default function CommentsModal({
                       {item.text}
                     </Text>
                     <Text style={[styles.commentTime, { color: colors.subtext }]}>
-                      {item.time}
+                      {formatCommentTime(item.time)}
                     </Text>
                   </View>
                 )}
