@@ -102,7 +102,7 @@ export default function Project_Showcase({ navigation, route }) {
     closeComments,
     addComment,
     isPostLiked,
-  } = PostInteractions(currentUserName);
+  } = PostInteractions(currentUserName || auth.currentUser?.displayName || "User");
 
   const scrollHandler = useAnimatedScrollHandler((event) => {
     scrollY.value = event.contentOffset.y;
@@ -488,7 +488,7 @@ export default function Project_Showcase({ navigation, route }) {
         <CommentsModal
           visible={isCommentsVisible}
           onClose={closeComments}
-          comments={commentsByPost[activeCommentPost?.id] ?? []}
+          comments={posts.find(p => p.id === activeCommentPost?.id)?.comments ?? []}
           commentText={commentText}
           setCommentText={setCommentText}
           onSubmit={addComment}

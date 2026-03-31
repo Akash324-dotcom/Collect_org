@@ -49,7 +49,7 @@ export default function CommentsModal({
 
               <FlatList
                 data={comments}
-                keyExtractor={(item) => item.id}
+                keyExtractor={(item, index) => item.id || item.time || index.toString()}
                 keyboardShouldPersistTaps="handled"
                 ListEmptyComponent={
                   <Text style={{ marginTop: 20, color: colors.subtext }}>
@@ -59,7 +59,7 @@ export default function CommentsModal({
                 renderItem={({ item }) => (
                   <View style={styles.commentRow}>
                     <Text style={[styles.commentUser, { color: colors.text }]}>
-                      {item.user}
+                      {item.userName || "User"}
                     </Text>
                     <Text style={[styles.commentBody, { color: colors.text }]}>
                       {item.text}

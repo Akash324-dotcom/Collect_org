@@ -48,8 +48,7 @@ export default function UserProfileView({ navigation, route }) {
     openComments,
     closeComments,
     addComment,
-    loadLikes,
-    loadComments,
+    isPostLiked,
   } = PostInteractions(currentUserName);
 
   // 🔥 FETCH PROFILE
@@ -98,6 +97,8 @@ export default function UserProfileView({ navigation, route }) {
           description: data.description,
           videoUri: data.videoUrl,
           photos: data.photos || [],
+          likes: data.likes || [],
+          comments: data.comments || [],
         };
       });
 
@@ -235,7 +236,7 @@ export default function UserProfileView({ navigation, route }) {
             colors={colors}
             onPress={() => setSelectedProject(item)}
             showActions={true}
-            liked={!!likedPosts[item.id]}
+            liked={isPostLiked(item) || !!likedPosts[item.id]}
             onLike={() => toggleLike(item.id)}
             onShare={() => sharePost(item)}
             onComment={() => openComments(item)}
