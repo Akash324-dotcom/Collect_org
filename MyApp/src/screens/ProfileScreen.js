@@ -113,28 +113,10 @@ export default function ProfileScreen({ navigation }) {
       });
       setMyPosts(posts);
     });
-<<<<<<< HEAD
-    if (!result.canceled) setImage(result.assets[0]);
-  };
 
-  const pickFromGallery = async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      alert("Gallery permission is required!");
-      return;
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 1,
-    });
-    if (!result.canceled) setImage(result.assets[0]);
-  };
-=======
 
     return () => unsub();
   }, []);
->>>>>>> cdf107fed6da6ff26271385acf9717ef6cbd2df3
 
   // SAVE PROFILE
   const saveProfile = async () => {
@@ -144,7 +126,6 @@ export default function ProfileScreen({ navigation }) {
 
       setIsEditing(false);
 
-<<<<<<< HEAD
       const docRef = doc(db, "users", user.uid);
 
       let updatedProfile = { ...profile };
@@ -170,22 +151,7 @@ export default function ProfileScreen({ navigation }) {
     } catch (error) {
         console.log("Error saving profile:", error);
         setIsEditing(true);
-        console.log("Error saving profile:", error);
-
-      // if save failed, put them back into edit mode
-=======
-      await setDoc(
-        doc(db, "users", user.uid),
-        { ...profile, updatedAt: serverTimestamp() },
-        { merge: true }
-      );
-
-      Alert.alert("Profile updated!");
-    } catch {
->>>>>>> cdf107fed6da6ff26271385acf9717ef6cbd2df3
-      setIsEditing(true);
     }
-<<<<<<< HEAD
 };
 const uploadProfilePicture = async (asset, userId) => {
   const response = await fetch(asset.uri);
@@ -208,9 +174,6 @@ const uploadProfilePicture = async (asset, userId) => {
   const data = await uploadRes.json();
   return data.mediaUrl;
 };
-=======
-  };
->>>>>>> cdf107fed6da6ff26271385acf9717ef6cbd2df3
 
   const handleEditPress = () => {
     isEditing ? saveProfile() : setIsEditing(true);
@@ -230,41 +193,16 @@ const uploadProfilePicture = async (asset, userId) => {
       allowsEditing: true,
       aspect: [1, 1],
     });
-    if (!res.canceled) setImage(res.assets[0].uri);
+    if (!res.canceled) setImage(res.assets[0]);
   };
 
-<<<<<<< HEAD
- const renderHeader = () => (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={styles.imageContainer}>
-        <View style={styles.imageWrapper}>
-             <Image
-              source={
-                image?.uri
-                  ? { uri: image.uri }
-                  : profile.profilePictureUrl
-                  ? { uri: profile.profilePictureUrl }
-                  : { uri: "https://placedog.net/500/500" }
-              }
-              style={styles.profileImage}
-          />
-          <TouchableOpacity
-            style={[styles.editButton, { backgroundColor: colors.primary }]}
-            onPress={openImageOptions}
-          >
-            <Text style={styles.editButtonText}>✎</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-=======
   const pickImage = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({
       allowsEditing: true,
       aspect: [1, 1],
     });
-    if (!res.canceled) setImage(res.assets[0].uri);
+    if (!res.canceled) setImage(res.assets[0]);
   };
->>>>>>> cdf107fed6da6ff26271385acf9717ef6cbd2df3
 
   // LINK HANDLER
   const openLink = async (url) => {
@@ -334,8 +272,10 @@ const uploadProfilePicture = async (asset, userId) => {
           <View style={[styles.avatarGlow, { shadowColor: colors.primary }]}>
             <Image
               source={
-                image
-                  ? { uri: image }
+                image?.uri
+                  ? { uri: image.uri }
+                  : profile.profilePictureUrl
+                  ? { uri: profile.profilePictureUrl }
                   : { uri: "https://placedog.net/500/500" }
               }
               style={styles.avatar}

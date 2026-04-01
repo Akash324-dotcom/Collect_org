@@ -177,7 +177,14 @@ export default function ProjectCard({
             onPress={onUserPress}
             activeOpacity={0.7}
           >
-            <View style={[styles.avatar, { backgroundColor: colors.primary }]} />
+            <Image
+              source={
+                item.profilePictureUrl
+                  ? { uri: item.profilePictureUrl }
+                  : { uri: "https://placedog.net/200/200" }
+              }
+              style={styles.avatar}
+            />
             <View>
               <Text style={[styles.username, { color: colors.text }]}>
                 {item.user}

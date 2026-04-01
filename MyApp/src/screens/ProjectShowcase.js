@@ -83,6 +83,7 @@ export default function Project_Showcase({ navigation, route }) {
   const [selectedVideo, setSelectedVideo] = useState(null);
   const [selectedPhotos, setSelectedPhotos] = useState([]);
   const [currentUserName, setCurrentUserName] = useState("");
+  const [currentUserProfilePicture, setCurrentUserProfilePicture] = useState("");
 
 
   // --- ANIMATION VALUES ---
@@ -129,6 +130,7 @@ export default function Project_Showcase({ navigation, route }) {
         const userSnap = await getDoc(userRef);
         if (userSnap.exists()) {
           setCurrentUserName(userSnap.data().name);
+          setCurrentUserProfilePicture(userSnap.data().profilePictureUrl || "");
         }
       } catch (error) {
         console.log("Error loading user name:", error);
@@ -148,6 +150,7 @@ export default function Project_Showcase({ navigation, route }) {
           id: docSnap.id,
           user: data.userName,
           userId: data.userId,
+          profilePictureUrl: data.profilePictureUrl || "",
           description: data.description,
           languages: data.techStack || [],
           videoUri: data.videoUrl,
@@ -217,6 +220,7 @@ export default function Project_Showcase({ navigation, route }) {
       id: tempId,
       user: currentUserName,
       userId,
+      profilePictureUrl: currentUserProfilePicture,
       description: capturedDescription,
       languages: capturedTechStack.split(',').map(s => s.trim()).filter(Boolean),
       videoUri: selectedVideo.uri,
@@ -261,9 +265,22 @@ export default function Project_Showcase({ navigation, route }) {
         })
       );
 
+      const userRef = doc(db, "users", userId);
+      const userSnap = await getDoc(userRef);
+
+      let latestProfilePictureUrl = "";
+      let latestUserName = currentUserName;
+
+      if (userSnap.exists()) {
+        const userData = userSnap.data();
+        latestProfilePictureUrl = userData.profilePictureUrl || "";
+        latestUserName = userData.name || currentUserName;
+      }
+
       const postData = {
         userId,
         userName: currentUserName,
+        profilePictureUrl: latestProfilePictureUrl,
         description: capturedDescription,
         techStack: capturedTechStack.split(',').map(s => s.trim()).filter(Boolean),
         videoUrl: uploadedVideo.mediaUrl,
