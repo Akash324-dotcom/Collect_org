@@ -14,20 +14,30 @@ import {
   KeyboardAvoidingView,
   Platform,
   Image,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { Video, ResizeMode } from 'expo-av';
+import { Audio, InterruptionModeIOS, InterruptionModeAndroid } from 'expo-av';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from "expo-image-manipulator";
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { auth, db } from "../../firebaseConfig";
 import { doc, getDoc } from "firebase/firestore";
 import { useFocusEffect } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
+import { 
+  collection, 
+  addDoc, 
+  serverTimestamp,
+  getDocs,
+  query,
+  orderBy,
+  deleteDoc,
+  onSnapshot
+} from "firebase/firestore";
 
-// 1. Animation Imports
 import Animated, { 
   FadeInDown, 
   Layout, 
@@ -74,6 +84,7 @@ export default function Project_Showcase({ navigation, route }) {
   const [selectedPhotos, setSelectedPhotos] = useState([]);
   const [currentUserName, setCurrentUserName] = useState("");
 
+
   // --- ANIMATION VALUES ---
   const fabScale = useSharedValue(0);
   const scrollY = useSharedValue(0);
@@ -90,28 +101,24 @@ export default function Project_Showcase({ navigation, route }) {
     openComments,
     closeComments,
     addComment,
-    loadLikes,
-    loadComments,
-  } = PostInteractions(currentUserName);
+    isPostLiked,
+  } = PostInteractions(currentUserName || auth.currentUser?.displayName || "User");
 
-  // 2. SCROLL HANDLER (Capture scroll position for parallax)
   const scrollHandler = useAnimatedScrollHandler((event) => {
     scrollY.value = event.contentOffset.y;
   });
 
-
-  // 3. PARALLAX BLOB STYLES
   const blob1Style = useAnimatedStyle(() => ({
     transform: [
-        { translateY: -scrollY.value * 0.15 }, 
-        { translateX: scrollY.value * 0.05 }
+      { translateY: -scrollY.value * 0.15 }, 
+      { translateX: scrollY.value * 0.05 }
     ],
   }));
 
   const blob2Style = useAnimatedStyle(() => ({
     transform: [
-        { translateY: -scrollY.value * 0.3 }, 
-        { translateX: -scrollY.value * 0.1 }
+      { translateY: -scrollY.value * 0.3 }, 
+      { translateX: -scrollY.value * 0.1 }
     ],
   }));
 
@@ -131,31 +138,36 @@ export default function Project_Showcase({ navigation, route }) {
     fabScale.value = withSpring(1, { damping: 12 });
   }, []);
 
-  useFocusEffect(
-    useCallback(() => {
-      loadPosts();
-      loadLikes();
-      loadComments();
-    }, [])
-  );
+  useEffect(() => {
+    const q = query(collection(db, "posts"), orderBy("createdAt", "desc"));
 
-  const loadPosts = async () => {
-    try {
-      const storedPosts = await AsyncStorage.getItem("posts");
-      setPosts(storedPosts ? JSON.parse(storedPosts) : INITIAL_POSTS);
-    } catch (error) { console.log("Error loading posts"); }
-  };
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const fetchedPosts = snapshot.docs.map((docSnap) => {
+        const data = docSnap.data();
+        return {
+          id: docSnap.id,
+          user: data.userName,
+          userId: data.userId,
+          description: data.description,
+          languages: data.techStack || [],
+          videoUri: data.videoUrl,
+          photos: data.photos || [],
+          location: "Halifax, NS",
+          timestamp: data.createdAt?.toDate()?.toISOString(),
+          likes: data.likes || [],
+          comments: data.comments || [],
+        };
+      });
+      setPosts(fetchedPosts);
+    });
 
-  const savePosts = async (newPosts) => {
-    try { await AsyncStorage.setItem("posts", JSON.stringify(newPosts)); } 
-    catch (error) { console.log("Error saving posts"); }
-  };
+    return () => unsubscribe();
+  }, []);
 
   const deletePost = async (id) => {
     try {
-      const updatedPosts = posts.filter((post) => post.id !== id);
-      setPosts(updatedPosts);
-      await savePosts(updatedPosts);
+      await deleteDoc(doc(db, "posts", id));
+      setPosts((prev) => prev.filter((post) => post.id !== id));
       setMenuVisible(false);
       setActivePostId(null);
     } catch (error) {
@@ -164,95 +176,199 @@ export default function Project_Showcase({ navigation, route }) {
     }
   };
 
-  const WORKER_BASE_URL = "https://collect-worker.collect-media.workers.dev";
+  useEffect(() => {
+    const enableAudio = async () => {
+      try {
+        await Audio.setAudioModeAsync({
+          allowsRecordingIOS: false,
+          playsInSilentModeIOS: true, 
+          staysActiveInBackground: false,
+          interruptionModeIOS: InterruptionModeIOS.DoNotMix,
+          shouldDuckAndroid: true,
+          interruptionModeAndroid: InterruptionModeAndroid.DoNotMix,
+          playThroughEarpieceAndroid: false,
+        });
+      } catch (e) {
+        console.log("Audio mode error:", e);
+      }
+    };
+    enableAudio();
+  }, []);
 
-  const handleAddNewPost = async () => {
+  const handleAddNewPost = () => {
     if (!selectedVideo || !description) {
       Alert.alert("Missing Info", "A demo video and description are required.");
       return;
     }
 
-    try{
-      const userId = auth.currentUser?.uid;
-      if(!userId){
-        Alert.alert("Error", "user not logged in");
-        return;
-      }
-
-      console.log("Current user ID:", userId);
-      console.log("Selected video:", selectedVideo);
-      console.log("Selected photos:", selectedPhotos);
-
-      const uploadedVideo = await uploadMediaToR2({
-        fileUri: selectedVideo,
-        userId,
-        mimeType: selectedVideo.mimeType || "video/quicktime",
-      });
-
-      console.log("Uploaded video result:", uploadedVideo);
-
-      const uploadedPhotos = [];
-      for (const photo of selectedPhotos) {
-        const convertedPhoto = await ImageManipulator.manipulateAsync(
-          photo.uri,
-          [],
-          {
-            compress: 0.9,
-            format: ImageManipulator.SaveFormat.JPEG,
-          }
-        );
-
-        const uploadedPhoto = await uploadMediaToR2({
-          fileUri: convertedPhoto.uri,
-          userId,
-          mimeType: "image/jpeg",
-        });
-
-        uploadedPhotos.push(uploadedPhoto);
-      }
-      
-      const newProject = {
-      id: uploadedVideo.postId,photos: uploadedPhotos.map((p) => p.mediaUrl),
-      user: currentUserName,
-      userId: auth.currentUser?.uid,
-      location: 'Halifax, NS',
-      videoUri: uploadedVideo.mediaUrl,
-      photos: uploadedPhotos.map((p) => p.mediaUrl),
-      description: description,
-      languages: techStack.split(',').map(s => s.trim()),
-      timestamp: new Date().toISOString(),
-    };
-    
-    
-    console.log("Uploaded video key:", uploadedVideo.key);
-    console.log(
-      "Saved video URL:",
-      `${WORKER_BASE_URL}/media/${encodeURIComponent(uploadedVideo.key)}`
-    );
-    console.log("New project object:", newProject);
-
-
-    const updatedPosts = [newProject, ...posts];
-    setPosts(updatedPosts);
-    await savePosts(updatedPosts);
-
-    setSelectedVideo(null);
-    setSelectedPhotos([]);
-    setDescription('');
-    setTechStack('');
-    setIsPostModalVisible(false);
-
-    Alert.alert("Success", "Project uploaded successfully");
-    }catch(error){
-      console.log("Upload error;", error);
-      Alert.alert("Upload failed", error.message || "Something went wrong");
+    const userId = auth.currentUser?.uid;
+    if (!userId) {
+      Alert.alert("Error", "User not logged in");
+      return;
     }
 
+    const tempId = "temp-" + Date.now();
+
+    // Capture these NOW before clearing state
+    const capturedDescription = description;
+    const capturedTechStack = techStack;
+
+    const tempPost = {
+      id: tempId,
+      user: currentUserName,
+      userId,
+      description: capturedDescription,
+      languages: capturedTechStack.split(',').map(s => s.trim()).filter(Boolean),
+      videoUri: selectedVideo.uri,
+      photos: selectedPhotos.map(p => p.uri),
+      location: "Halifax, NS",
+      timestamp: new Date().toISOString(),
+      uploading: true
+    };
+
+    setPosts(prev => [tempPost, ...prev]);
+
+    setIsPostModalVisible(false);
+    setSelectedVideo(null);
+    setSelectedPhotos([]);
+    setDescription("");
+    setTechStack("");
+
+    // Pass captured values to avoid stale closure bug
+    uploadInBackground(tempId, selectedVideo, selectedPhotos, userId, capturedDescription, capturedTechStack);
+  };
+
+  const uploadInBackground = async (tempId, video, photos, userId, capturedDescription, capturedTechStack) => {
+    try {
+      const uploadedVideo = await uploadMediaToR2({
+        fileUri: video.uri,
+        userId,
+        mimeType: video.mimeType || "video/quicktime",
+      });
+
+      const uploadedPhotos = await Promise.all(
+        photos.map(async (photo) => {
+          const converted = await ImageManipulator.manipulateAsync(
+            photo.uri,
+            [],
+            { compress: 0.9, format: ImageManipulator.SaveFormat.JPEG }
+          );
+          return await uploadMediaToR2({
+            fileUri: converted.uri,
+            userId,
+            mimeType: "image/jpeg",
+          });
+        })
+      );
+
+      const postData = {
+        userId,
+        userName: currentUserName,
+        description: capturedDescription,
+        techStack: capturedTechStack.split(',').map(s => s.trim()).filter(Boolean),
+        videoUrl: uploadedVideo.mediaUrl,
+        photos: uploadedPhotos.map(p => p.mediaUrl),
+        mediaCount: 1 + uploadedPhotos.length,
+        createdAt: serverTimestamp(),
+        likes: [],
+        comments: [],
+      };
+
+      await addDoc(collection(db, "posts"), postData);
+
+      setPosts(prev =>
+        prev.map(p =>
+          p.id === tempId
+            ? {
+                ...p,
+                videoUri: uploadedVideo.mediaUrl,
+                photos: uploadedPhotos.map(up => up.mediaUrl),
+                uploading: false
+              }
+            : p
+        )
+      );
+
+    } catch (error) {
+      console.log("Upload error:", error);
+    }
   };
 
   const animatedFabStyle = useAnimatedStyle(() => ({
     transform: [{ scale: fabScale.value }]
   }));
+
+  const recordVideo = async () => {
+    const [cameraPermission, audioPermission] = await Promise.all([
+      ImagePicker.requestCameraPermissionsAsync(),
+      Audio.requestPermissionsAsync(),
+      ImagePicker.requestMediaLibraryPermissionsAsync(),
+    ]);
+
+    if (cameraPermission.status !== 'granted' || audioPermission.status !== 'granted') {
+      Alert.alert(
+        "Permissions Required",
+        "Camera and microphone access are both needed to record video with audio.",
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Open Settings", onPress: () => Linking.openSettings() }
+        ]
+      );
+      return;
+    }
+
+    // Must close modal before launching camera on iOS
+    setIsPostModalVisible(false);
+    await new Promise(resolve => setTimeout(resolve, 600));
+
+    const result = await ImagePicker.launchCameraAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Videos,
+      allowsEditing: true,
+      quality: 0.5,
+      videoMaxDuration: 60,
+    });
+
+    // Reopen modal regardless of result
+    setIsPostModalVisible(true);
+
+    if (!result.canceled) {
+      const video = result.assets[0];
+      if (video.fileSize && video.fileSize > 50 * 1024 * 1024) {
+        Alert.alert("Video too large", "Please select under 50MB");
+        return;
+      }
+      setSelectedVideo(video);
+    }
+  };
+
+  const pickVideoFromLibrary = async () => {
+    setIsPostModalVisible(false);
+    await new Promise(resolve => setTimeout(resolve, 600));
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Videos,
+      allowsEditing: true,
+      quality: 0.5,
+    });
+
+    setIsPostModalVisible(true);
+    if (!result.canceled) setSelectedVideo(result.assets[0]);
+  };
+
+  // ✅ FIX: Close modal → open photo picker → reopen modal
+  const pickPhotos = async () => {
+    setIsPostModalVisible(false);
+    await new Promise(resolve => setTimeout(resolve, 600));
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsMultipleSelection: true,
+      selectionLimit: 5,
+    });
+
+    setIsPostModalVisible(true);
+    if (!result.canceled) setSelectedPhotos(result.assets);
+  };
 
   const renderItem = ({ item, index }) => (
     <Animated.View 
@@ -275,8 +391,9 @@ export default function Project_Showcase({ navigation, route }) {
           }
         }}
         showActions={true}
-        liked={!!likedPosts[item.id]}
+        liked={isPostLiked(item) || !!likedPosts[item.id]}
         onLike={() => toggleLike(item.id)}
+        likeCount={item.likes?.length || 0}
         onShare={() => sharePost(item)}
         onComment={() => openComments(item)}
         showMenu={auth.currentUser?.uid === item.userId}
@@ -289,50 +406,22 @@ export default function Project_Showcase({ navigation, route }) {
     </Animated.View>
   );
 
-  const recordVideo = async () => {
-    const result = await ImagePicker.launchCameraAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Videos,
-      allowsEditing: true,
-      quality: 1,
-    });
-    if (!result.canceled) setSelectedVideo(result.assets[0]);
-  };
-
-  const pickVideoFromLibrary = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Videos,
-      allowsEditing: true,
-      quality: 1,
-    });
-    if (!result.canceled) setSelectedVideo(result.assets[0]);
-  };
-
-  const pickPhotos = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsMultipleSelection: true,
-      selectionLimit: 5,
-    });
-    if (!result.canceled) setSelectedPhotos(result.assets);
-  };
-
   return (
     <View style={{ flex: 1, backgroundColor: isDarkMode ? '#000' : '#fff' }}>
       <StatusBar style={isDarkMode ? "light" : "dark"} />
 
-      {/* 4. PARALLAX BACKGROUND BLOBS */}
       <Animated.View 
         style={[
-            styles.bgBlob, 
-            blob1Style, 
-            { backgroundColor: colors.primary, opacity: isDarkMode ? 0.12 : 0.08 }
+          styles.bgBlob, 
+          blob1Style, 
+          { backgroundColor: colors.primary, opacity: isDarkMode ? 0.12 : 0.08 }
         ]} 
       />
       <Animated.View 
         style={[
-            styles.bgBlob2, 
-            blob2Style, 
-            { backgroundColor: colors.accent, opacity: isDarkMode ? 0.1 : 0.06 }
+          styles.bgBlob2, 
+          blob2Style, 
+          { backgroundColor: colors.accent, opacity: isDarkMode ? 0.1 : 0.06 }
         ]} 
       />
 
@@ -340,27 +429,27 @@ export default function Project_Showcase({ navigation, route }) {
         
         {/* Header */}
         <View style={[styles.header, { borderBottomColor: isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)' }]}>
-        <TouchableOpacity onPress={() => navigation.openDrawer()} style={styles.headerBtn}>
-          <Ionicons name="menu-outline" size={30} color={colors.text} />
-        </TouchableOpacity>
+          <TouchableOpacity onPress={() => navigation.openDrawer()} style={styles.headerBtn}>
+            <Ionicons name="menu-outline" size={30} color={colors.text} />
+          </TouchableOpacity>
 
-      <Svg width="120" height="40" viewBox="0 0 550 130">
-        <Path fill={colors.text} d="M8.4,71.43c0-24.46,19.43-43.37,44.15-43.37,15.66,0,29.05,7.21,36.68,19.58.87,1.42.42,3.28-.99,4.15l-5.11,3.14c-1.66,1.02-3.86.33-4.59-1.47-3.66-9.04-12.37-16.12-27.04-16.12-16.91,0-29.31,13.17-29.31,34.1s10.38,34.23,30.44,34.23c14.72,0,22.51-7.61,25.6-15.63.72-1.87,2.93-2.65,4.64-1.6l5.02,3.08c1.42.87,1.87,2.73,1,4.14-7.29,11.76-21.13,19.15-36.25,19.15-25.33,0-44.24-19.08-44.24-43.37Z" />
-        <Path fill={colors.text} d="M87.23,71.58c0-24.37,18.91-43.37,44.24-43.37s44.24,19,44.24,43.37-18.91,43.37-44.24,43.37-44.24-19-44.24-43.37ZM131.47,102.8c17.68,0,25.45-16.78,25.45-31.22s-6.16-31.22-25.45-31.22c-18.22,0-25.45,16.78-25.45,31.22s7.43,31.22,25.45,31.22Z" />
-        <Path fill={colors.text} d="M368.92,28.22c16.4,0,29.79,6.62,37.36,18.81.94,1.52.49,3.52-1,4.51l-16.2,10.8c-1.92,1.28-4.51.37-5.26-1.81-1.94-5.73-6.05-10.42-14.31-10.42-11.63,0-14.66,12.38-14.66,21.4,0,9.8,2.6,21.57,15.01,21.57,8.31,0,11.88-5.49,13.54-10.71.72-2.26,3.4-3.19,5.34-1.83l16.36,11.46c1.84,1.29,2.31,3.85,1.01,5.68-7.5,10.58-20.72,17.19-37.12,17.19-26.71,0-45.62-18.74-45.62-43.37s18.65-43.28,45.54-43.28Z" />
-        <Path fill={colors.text} d="M409.58,29.87V13.77c0-1.45,1.17-2.62,2.62-2.62h26.08c1.45,0,2.62,1.17,2.62,2.62v17.85c0,2.72,2.21,4.93,4.93,4.93h17.31c1.32,0,2.4,1.07,2.4,2.4v21.4c0,1.32-1.07,2.4-2.4,2.4h-21.02v12.84c0,8.33,4.16,11.02,10.58,11.02,3.7,0,7.45-.59,10.82-1.57,1.89-.55,3.81.79,3.94,2.76l1.33,19.82c.09,1.31-.67,2.53-1.87,3.05-5.06,2.19-13.64,4.22-22.1,4.22-19.86,0-35.13-8.85-35.13-33.74v-25.07l-.09-26.19Z" />
-        <Path fill="#6366f1" d="M481.92,93.62c6.07,0,10.67,4.77,10.67,10.67s-4.6,10.58-10.67,10.58-10.58-4.68-10.58-10.58,4.51-10.67,10.58-10.67Z" />
-        <Path fill={colors.text} d="M278.22,28.13c20.47,0,41.63,12.84,41.63,40.68,0,1.97-.11,4.06-.33,6.2-.2,2-1.9,3.51-3.91,3.51h-52.74c0,8.51,5.71,19.23,18.39,19.23,8.98,0,14.63-7.27,17.4-13.19.69-1.48,2.6-1.9,3.83-.82l14.77,12.99c-6.33,10.06-19.43,18.13-36.34,18.13-26.46,0-44.76-18.04-44.76-43.37s17-43.37,42.07-43.37ZM266.16,61.29h25.12c1.88,0,3.32-1.69,2.99-3.55-1.02-5.74-4.67-14.06-15.27-14.06-11.47,0-14.93,8.4-15.84,14.11-.29,1.84,1.14,3.5,3,3.5Z" />
-        <Rect fill={colors.text} x="179.88" y="13.52" width="22.2" height="99.61" rx="3.55" />
-        <Rect fill={colors.text} x="210.03" y="13.52" width="22.2" height="99.61" rx="3.55" />
-      </Svg>
+          <Svg width="120" height="40" viewBox="0 0 550 130">
+            <Path fill={colors.text} d="M8.4,71.43c0-24.46,19.43-43.37,44.15-43.37,15.66,0,29.05,7.21,36.68,19.58.87,1.42.42,3.28-.99,4.15l-5.11,3.14c-1.66,1.02-3.86.33-4.59-1.47-3.66-9.04-12.37-16.12-27.04-16.12-16.91,0-29.31,13.17-29.31,34.1s10.38,34.23,30.44,34.23c14.72,0,22.51-7.61,25.6-15.63.72-1.87,2.93-2.65,4.64-1.6l5.02,3.08c1.42.87,1.87,2.73,1,4.14-7.29,11.76-21.13,19.15-36.25,19.15-25.33,0-44.24-19.08-44.24-43.37Z" />
+            <Path fill={colors.text} d="M87.23,71.58c0-24.37,18.91-43.37,44.24-43.37s44.24,19,44.24,43.37-18.91,43.37-44.24,43.37-44.24-19-44.24-43.37ZM131.47,102.8c17.68,0,25.45-16.78,25.45-31.22s-6.16-31.22-25.45-31.22c-18.22,0-25.45,16.78-25.45,31.22s7.43,31.22,25.45,31.22Z" />
+            <Path fill={colors.text} d="M368.92,28.22c16.4,0,29.79,6.62,37.36,18.81.94,1.52.49,3.52-1,4.51l-16.2,10.8c-1.92,1.28-4.51.37-5.26-1.81-1.94-5.73-6.05-10.42-14.31-10.42-11.63,0-14.66,12.38-14.66,21.4,0,9.8,2.6,21.57,15.01,21.57,8.31,0,11.88-5.49,13.54-10.71.72-2.26,3.4-3.19,5.34-1.83l16.36,11.46c1.84,1.29,2.31,3.85,1.01,5.68-7.5,10.58-20.72,17.19-37.12,17.19-26.71,0-45.62-18.74-45.62-43.37s18.65-43.28,45.54-43.28Z" />
+            <Path fill={colors.text} d="M409.58,29.87V13.77c0-1.45,1.17-2.62,2.62-2.62h26.08c1.45,0,2.62,1.17,2.62,2.62v17.85c0,2.72,2.21,4.93,4.93,4.93h17.31c1.32,0,2.4,1.07,2.4,2.4v21.4c0,1.32-1.07,2.4-2.4,2.4h-21.02v12.84c0,8.33,4.16,11.02,10.58,11.02,3.7,0,7.45-.59,10.82-1.57,1.89-.55,3.81.79,3.94,2.76l1.33,19.82c.09,1.31-.67,2.53-1.87,3.05-5.06,2.19-13.64,4.22-22.1,4.22-19.86,0-35.13-8.85-35.13-33.74v-25.07l-.09-26.19Z" />
+            <Path fill="#6366f1" d="M481.92,93.62c6.07,0,10.67,4.77,10.67,10.67s-4.6,10.58-10.67,10.58-10.58-4.68-10.58-10.58,4.51-10.67,10.58-10.67Z" />
+            <Path fill={colors.text} d="M278.22,28.13c20.47,0,41.63,12.84,41.63,40.68,0,1.97-.11,4.06-.33,6.2-.2,2-1.9,3.51-3.91,3.51h-52.74c0,8.51,5.71,19.23,18.39,19.23,8.98,0,14.63-7.27,17.4-13.19.69-1.48,2.6-1.9,3.83-.82l14.77,12.99c-6.33,10.06-19.43,18.13-36.34,18.13-26.46,0-44.76-18.04-44.76-43.37s17-43.37,42.07-43.37ZM266.16,61.29h25.12c1.88,0,3.32-1.69,2.99-3.55-1.02-5.74-4.67-14.06-15.27-14.06-11.47,0-14.93,8.4-15.84,14.11-.29,1.84,1.14,3.5,3,3.5Z" />
+            <Rect fill={colors.text} x="179.88" y="13.52" width="22.2" height="99.61" rx="3.55" />
+            <Rect fill={colors.text} x="210.03" y="13.52" width="22.2" height="99.61" rx="3.55" />
+          </Svg>
 
-      <TouchableOpacity onPress={toggleTheme} style={styles.headerBtn}>
-        <Ionicons name={isDarkMode ? "sunny" : "moon"} size={24} color={colors.primary} />
-      </TouchableOpacity>
-    </View>
+          <TouchableOpacity onPress={toggleTheme} style={styles.headerBtn}>
+            <Ionicons name={isDarkMode ? "sunny" : "moon"} size={24} color={colors.primary} />
+          </TouchableOpacity>
+        </View>
 
-        {/* 5. Main List with Scroll Event */}
+        {/* Main List */}
         <Animated.FlatList
           onScroll={scrollHandler}
           scrollEventThrottle={16}
@@ -375,35 +464,32 @@ export default function Project_Showcase({ navigation, route }) {
         {/* Animated FAB */}
         <Animated.View style={[styles.fabContainer, animatedFabStyle]}>
           <TouchableOpacity 
-              style={[styles.fab, { backgroundColor: colors.primary, shadowColor: colors.primary }]} 
-              onPress={() => setIsPostModalVisible(true)}
+            style={[styles.fab, { backgroundColor: colors.primary, shadowColor: colors.primary }]} 
+            onPress={() => setIsPostModalVisible(true)}
           >
             <Ionicons name="add" size={32} color="white" />
           </TouchableOpacity>
         </Animated.View>
 
-        {/* Search button */}
+        {/* Search FAB */}
         <TouchableOpacity 
-          style={[
-            styles.searchFab, 
-            { backgroundColor: colors.accent, shadowColor: colors.accent }
-          ]} 
+          style={[styles.searchFab, { backgroundColor: colors.accent, shadowColor: colors.accent }]} 
           onPress={() => navigation.navigate("Search", { posts })}
         >
           <Ionicons name="search" size={26} color="white" />
         </TouchableOpacity>
 
-        {/* Modals Logic */}
+        {/* Modals */}
         <ProjectDetailModal
-            visible={!!selectedProject}
-            project={selectedProject}
-            onClose={() => setSelectedProject(null)}
-            colors={colors}
+          visible={!!selectedProject}
+          project={selectedProject}
+          onClose={() => setSelectedProject(null)}
+          colors={colors}
         />
         <CommentsModal
           visible={isCommentsVisible}
           onClose={closeComments}
-          comments={commentsByPost[activeCommentPost?.id] ?? []}
+          comments={posts.find(p => p.id === activeCommentPost?.id)?.comments ?? []}
           commentText={commentText}
           setCommentText={setCommentText}
           onSubmit={addComment}
@@ -434,6 +520,7 @@ export default function Project_Showcase({ navigation, route }) {
                       <Text style={[styles.mediaBtnText, { color: colors.text }]}>Library</Text>
                     </TouchableOpacity>
                   </View>
+
                   {selectedVideo && (
                     <View style={styles.modernPreview}>
                       <Video source={{ uri: selectedVideo.uri }} style={{ flex: 1 }} resizeMode={ResizeMode.CONTAIN} />
@@ -442,6 +529,7 @@ export default function Project_Showcase({ navigation, route }) {
                       </TouchableOpacity>
                     </View>
                   )}
+
                   <Text style={[styles.pictureHeading, { color: colors.text }]}>Select Pictures (Optional)</Text>
                   <View style={styles.mediaRow}>
                     <TouchableOpacity style={[styles.mediaBtn, { backgroundColor: colors.inputBg }]} onPress={pickPhotos}>
@@ -449,23 +537,23 @@ export default function Project_Showcase({ navigation, route }) {
                       <Text style={[styles.mediaBtnText, { color: colors.text }]}>Add Photos</Text>
                     </TouchableOpacity>
                   </View>
+
                   {selectedPhotos.length > 0 && (
                     <ScrollView horizontal style={{ marginTop: 10 }}>
                       {selectedPhotos.map((photo, index) => (
                         <View key={index} style={styles.photoPreviewThumbnail}>
-                        <Image source={{ uri: photo.uri }} style={styles.thumbnailImage} />
-                        <TouchableOpacity
-                          style={styles.removePhotoBadge}
-                          onPress={() =>
-                            setSelectedPhotos(selectedPhotos.filter((_, i) => i !== index))
-                          }
-                        >
-                          <Ionicons name="close-circle" size={20} color="red" />
-                        </TouchableOpacity>
-                      </View>
-                    ))}
+                          <Image source={{ uri: photo.uri }} style={styles.thumbnailImage} />
+                          <TouchableOpacity
+                            style={styles.removePhotoBadge}
+                            onPress={() => setSelectedPhotos(selectedPhotos.filter((_, i) => i !== index))}
+                          >
+                            <Ionicons name="close-circle" size={20} color="red" />
+                          </TouchableOpacity>
+                        </View>
+                      ))}
                     </ScrollView>
                   )}
+
                   <TextInput 
                     style={[styles.modernInput, { backgroundColor: colors.inputBg, color: colors.text }]} 
                     placeholder="Tell us about your project..." 
@@ -491,28 +579,26 @@ export default function Project_Showcase({ navigation, route }) {
         </Modal>
       </SafeAreaView>
 
+      {/* Delete Menu Modal */}
       <Modal transparent={true} visible={menuVisible} animationType="fade">
         <TouchableWithoutFeedback onPress={() => setMenuVisible(false)}>
           <View style={styles.menuOverlay}>
-           <View style={[styles.menuBox, { backgroundColor: colors.card }]}>
-             <TouchableOpacity
-               style={styles.menuAction}
+            <View style={[styles.menuBox, { backgroundColor: colors.card }]}>
+              <TouchableOpacity
+                style={styles.menuAction}
                 onPress={() => deletePost(activePostId)}
               >
                 <Text style={styles.menuDeleteText}>Delete Post</Text>
               </TouchableOpacity>
-
               <TouchableOpacity
                 style={styles.menuAction}
                 onPress={() => setMenuVisible(false)}
               >
-                <Text style={[styles.menuCancelText, { color: colors.text }]}>
-                  Cancel
-                </Text>
-             </TouchableOpacity>
+                <Text style={[styles.menuCancelText, { color: colors.text }]}>Cancel</Text>
+              </TouchableOpacity>
             </View>
-         </View>
-       </TouchableWithoutFeedback>
+          </View>
+        </TouchableWithoutFeedback>
       </Modal>
 
     </View>
@@ -578,27 +664,27 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.8,
   },
   menuOverlay: {
-  flex: 1,
-  backgroundColor: "rgba(0,0,0,0.4)",
-  justifyContent: "center",
-  alignItems: "center",
-},
-menuBox: {
-  padding: 20,
-  borderRadius: 15,
-  width: 200,
-},
-menuAction: {
-  padding: 10,
-},
-menuDeleteText: {
-  color: "red",
-  fontWeight: "bold",
-  textAlign: "center",
-},
-menuCancelText: {
-  textAlign: "center",
-},
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  menuBox: {
+    padding: 20,
+    borderRadius: 15,
+    width: 200,
+  },
+  menuAction: {
+    padding: 10,
+  },
+  menuDeleteText: {
+    color: "red",
+    fontWeight: "bold",
+    textAlign: "center",
+  },
+  menuCancelText: {
+    textAlign: "center",
+  },
   glassOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' },
   modernForm: { borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 25, height: height * 0.85 },
   formTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 25 },

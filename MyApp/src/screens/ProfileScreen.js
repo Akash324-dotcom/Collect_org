@@ -1,118 +1,52 @@
-import React, { useEffect,useState, useCallback } from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
-  TextInput,
   StyleSheet,
-  ScrollView,
   Image,
   TouchableOpacity,
-  TouchableWithoutFeedback,
+  FlatList,
+  Dimensions,
+  TextInput,
   Alert,
   Linking,
-  FlatList,
-  Modal
 } from "react-native";
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Video } from "expo-av";
+import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
-import { Ionicons } from '@expo/vector-icons';
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useTheme } from "../../App"; 
-import { useFocusEffect } from "@react-navigation/native";
-import { doc, setDoc, getDoc, serverTimestamp } from "firebase/firestore";
-import { auth, db } from "../../firebaseConfig";
 
+import { auth, db } from "../../firebaseConfig";
+import {
+  collection,
+  query,
+  where,
+  onSnapshot,
+  orderBy,
+  doc,
+  getDoc,
+  setDoc,
+  serverTimestamp,
+} from "firebase/firestore";
+
+import { useTheme } from "../../App";
 import ProjectCard from "../components/ProjectCard";
 import ProjectDetailModal from "../components/ProjectDetailModal";
 import CommentsModal from "../components/CommentsModal";
 import PostInteractions from "../components/PostInteractions";
 
-// function to display profile information and placeholders
-const ProfileField = ({ label, field, profile, setProfile, isEditing, colors }) => {
-  const rawValue = profile?.[field];
-  const value = rawValue !== undefined && rawValue !== null ? String(rawValue).trim() : "";
-  const hasValue = value !== "";
 
-  if (!isEditing && !hasValue) return null;
-
-  const isLinkField = field === "github" || field === "linkedin";
-
-  const openLink = async () => {
-    if (!hasValue) return;
-
-    let url = value;
-    if (!url.startsWith("http://") && !url.startsWith("https://")) {
-      url = "https://" + url;
-    }
-
-    try {
-      await Linking.openURL(url);
-    } catch (error) {
-      console.log("Could not open link:", error);
-      Alert.alert("Error", "Could not open link.");
-    }
-  };
-
-  return (
-    <View style={styles.fieldContainer}>
-      <Text style={[styles.smallLabel, { color: colors.subtext }]}>
-        {label}
-      </Text>
-
-      {isEditing && field !== "points" ? (
-        <TextInput
-          value={String(profile?.[field] ?? "")}
-          onChangeText={(text) => setProfile({ ...profile, [field]: text })}
-          placeholder={label}
-          placeholderTextColor={colors.subtext}
-          style={[
-            styles.fieldBox,
-            styles.fieldValue,
-            {
-              backgroundColor: colors.card,
-              borderColor: colors.border,
-              color: colors.text,
-            },
-          ]}
-          multiline={field === "bio"}
-        />
-      ) : !isEditing && isLinkField ? (
-        <TouchableOpacity
-          onPress={openLink}
-          style={[
-            styles.fieldBox,
-            { backgroundColor: colors.card, borderColor: colors.border },
-          ]}
-        >
-          <Text style={[styles.linkText, { color: colors.primary }]}>
-            {value}
-          </Text>
-        </TouchableOpacity>
-      ) : (
-        <View
-          style={[
-            styles.fieldBox,
-            { backgroundColor: colors.card, borderColor: colors.border },
-          ]}
-        >
-          <Text style={[styles.fieldValue, { color: colors.text }]}>
-            {hasValue ? value : label}
-          </Text>
-        </View>
-      )}
-    </View>
-  );
-};
+const { width } = Dimensions.get("window");
 
 export default function ProfileScreen({ navigation }) {
   const { colors, isDarkMode, toggleTheme } = useTheme();
 
-  const [image, setImage] = useState(null);
-  const [isEditing, setIsEditing] = useState(false);
   const [myPosts, setMyPosts] = useState([]);
   const [selectedProject, setSelectedProject] = useState(null);
-  const [menuVisible, setMenuVisible] = useState(false);
-  const [activePostId, setActivePostId] = useState(null);
+  const [viewMode, setViewMode] = useState("grid");
+
+  // PROFILE STATE
+  const [isEditing, setIsEditing] = useState(false);
   const [profile, setProfile] = useState({
     name: "",
     github: "",
@@ -120,8 +54,9 @@ export default function ProfileScreen({ navigation }) {
     bio: "",
     profilePictureUrl: "",
   });
+  const [image, setImage] = useState(null);
 
-   const {
+  const {
     likedPosts,
     commentsByPost,
     isCommentsVisible,
@@ -133,71 +68,52 @@ export default function ProfileScreen({ navigation }) {
     openComments,
     closeComments,
     addComment,
-    loadLikes,
-    loadComments,
-  } = PostInteractions(profile.name);
-  
-  // function to fetch user profile from firebase
+    isPostLiked,
+  } = PostInteractions(profile.name || auth.currentUser?.displayName || "User");
+
+  // FETCH PROFILE
   useEffect(() => {
     const fetchProfile = async () => {
-      try {
-        const user = auth.currentUser;
-        if (!user) return;
+      const user = auth.currentUser;
+      if (!user) return;
 
-        const docRef = doc(db, "users", user.uid);
-        const docSnap = await getDoc(docRef);
+      const ref = doc(db, "users", user.uid);
+      const snap = await getDoc(ref);
 
-        if (docSnap.exists()) {
-          console.log(docSnap.data());
-          setProfile(docSnap.data());
-        }
-      } catch (error) {
-        console.log("Error fetching profile:", error);
-      }
+      if (snap.exists()) setProfile(snap.data());
     };
 
     fetchProfile();
   }, []);
 
-  //Load current user's posts
-   const loadMyPosts = async () => {
-    try {
-      const storedPosts = await AsyncStorage.getItem("posts");
-      const allPosts = storedPosts ? JSON.parse(storedPosts) : [];
-      const filteredPosts = allPosts.filter((post) => post.userId === auth.currentUser?.uid);
-      setMyPosts(filteredPosts);
-    } catch (error) {
-      console.log("Error loading my posts:", error);
-    }
-  };
+  // FETCH POSTS
+  useEffect(() => {
+    const user = auth.currentUser;
+    if (!user) return;
 
-  useFocusEffect(
-  useCallback(() => {
-    loadMyPosts();
-    loadLikes();
-    loadComments();
-  }, [loadLikes, loadComments])
-  );
+    const q = query(
+      collection(db, "posts"),
+      where("userId", "==", user.uid),
+      orderBy("createdAt", "desc")
+    );
 
-  const openImageOptions = () => {
-    Alert.alert("Profile Picture", "Choose an option", [
-      { text: "Take Photo", onPress: takePhoto },
-      { text: "Choose from Gallery", onPress: pickFromGallery },
-      { text: "Cancel", style: "cancel" },
-    ]);
-  };
-
-  const takePhoto = async () => {
-    const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) {
-      alert("Camera permission is required!");
-      return;
-    }
-    const result = await ImagePicker.launchCameraAsync({
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 1,
+    const unsub = onSnapshot(q, (snapshot) => {
+      const posts = snapshot.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: d.id,
+          user: data.userName,
+          userId: data.userId,
+          description: data.description,
+          videoUri: data.videoUrl,
+          photos: data.photos || [],
+          likes: data.likes || [],
+          comments: data.comments || [],
+        };
+      });
+      setMyPosts(posts);
     });
+<<<<<<< HEAD
     if (!result.canceled) setImage(result.assets[0]);
   };
 
@@ -214,16 +130,21 @@ export default function ProfileScreen({ navigation }) {
     });
     if (!result.canceled) setImage(result.assets[0]);
   };
+=======
 
-  // function to update profile information in firebase
+    return () => unsub();
+  }, []);
+>>>>>>> cdf107fed6da6ff26271385acf9717ef6cbd2df3
+
+  // SAVE PROFILE
   const saveProfile = async () => {
     try {
       const user = auth.currentUser;
       if (!user) return;
 
-      // exit edit mode immediately
       setIsEditing(false);
 
+<<<<<<< HEAD
       const docRef = doc(db, "users", user.uid);
 
       let updatedProfile = { ...profile };
@@ -252,9 +173,19 @@ export default function ProfileScreen({ navigation }) {
         console.log("Error saving profile:", error);
 
       // if save failed, put them back into edit mode
+=======
+      await setDoc(
+        doc(db, "users", user.uid),
+        { ...profile, updatedAt: serverTimestamp() },
+        { merge: true }
+      );
+
+      Alert.alert("Profile updated!");
+    } catch {
+>>>>>>> cdf107fed6da6ff26271385acf9717ef6cbd2df3
       setIsEditing(true);
-      Alert.alert("Error", "Could not save profile.");
     }
+<<<<<<< HEAD
 };
 const uploadProfilePicture = async (asset, userId) => {
   const response = await fetch(asset.uri);
@@ -277,32 +208,32 @@ const uploadProfilePicture = async (asset, userId) => {
   const data = await uploadRes.json();
   return data.mediaUrl;
 };
+=======
+  };
+>>>>>>> cdf107fed6da6ff26271385acf9717ef6cbd2df3
 
-  //delete post function
-  const deletePost = async (id) => {
-  try {
-    const storedPosts = await AsyncStorage.getItem("posts");
-    const allPosts = storedPosts ? JSON.parse(storedPosts) : [];
-    const updatedPosts = allPosts.filter((post) => post.id !== id);
+  const handleEditPress = () => {
+    isEditing ? saveProfile() : setIsEditing(true);
+  };
 
-    await AsyncStorage.setItem("posts", JSON.stringify(updatedPosts));
-    setMyPosts(updatedPosts.filter((post) => post.userId === auth.currentUser?.uid));
-    setMenuVisible(false);
-  } catch (error) {
-    console.log("Error deleting post:", error);
-    Alert.alert("Error", "Could not delete post.");
-  }
-};
+  // IMAGE PICKER
+  const openImageOptions = () => {
+    Alert.alert("Profile Picture", "Choose", [
+      { text: "Camera", onPress: takePhoto },
+      { text: "Gallery", onPress: pickImage },
+      { text: "Cancel", style: "cancel" },
+    ]);
+  };
 
-const handleEditPress = () => {
-  console.log("Edit button pressed");
-  if (isEditing) {
-    saveProfile();
-  } else {
-    setIsEditing(true);
-  }
-};
+  const takePhoto = async () => {
+    const res = await ImagePicker.launchCameraAsync({
+      allowsEditing: true,
+      aspect: [1, 1],
+    });
+    if (!res.canceled) setImage(res.assets[0].uri);
+  };
 
+<<<<<<< HEAD
  const renderHeader = () => (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.imageContainer}>
@@ -325,148 +256,195 @@ const handleEditPress = () => {
           </TouchableOpacity>
         </View>
       </View>
+=======
+  const pickImage = async () => {
+    const res = await ImagePicker.launchImageLibraryAsync({
+      allowsEditing: true,
+      aspect: [1, 1],
+    });
+    if (!res.canceled) setImage(res.assets[0].uri);
+  };
+>>>>>>> cdf107fed6da6ff26271385acf9717ef6cbd2df3
 
-      <ProfileField
-        label="Name"
-        field="name"
-        profile={profile}
-        setProfile={setProfile}
-        isEditing={isEditing}
-        colors={colors}
+  // LINK HANDLER
+  const openLink = async (url) => {
+    if (!url) return;
+    let final = url.startsWith("http") ? url : `https://${url}`;
+    try {
+      await Linking.openURL(final);
+    } catch {
+      Alert.alert("Invalid link");
+    }
+  };
+
+  // RENDER GRID
+  const renderGrid = ({ item }) => (
+    <TouchableOpacity onPress={() => setSelectedProject(item)}>
+      <Video
+        source={{ uri: item.videoUri }}
+        style={styles.gridVideo}
+        resizeMode="cover"
+        isMuted
       />
+    </TouchableOpacity>
+  );
 
-      <ProfileField
-        label="GitHub"
-        field="github"
-        profile={profile}
-        setProfile={setProfile}
-        isEditing={isEditing}
-        colors={colors}
-      />
-
-      <ProfileField
-        label="LinkedIn"
-        field="linkedin"
-        profile={profile}
-        setProfile={setProfile}
-        isEditing={isEditing}
-        colors={colors}
-      />
-
-      <ProfileField
-        label="Bio"
-        field="bio"
-        profile={profile}
-        setProfile={setProfile}
-        isEditing={isEditing}
-        colors={colors}
-      />
-
-      <ProfileField
-        label="Your points"
-        field="points"
-        profile={profile}
-        setProfile={setProfile}
-        isEditing={isEditing}
-        colors={colors}
-      />
-
-
-      <TouchableOpacity
-        style={[styles.bottomEditButton, { backgroundColor: colors.text }]}
-        onPress={handleEditPress}
-      >
-
-        <Text style={[styles.bottomEditText, { color: colors.background }]}>
-          {isEditing ? "Save Profile" : "Edit Profile"}
-        </Text>
-      </TouchableOpacity>
-
-      <Text style={[styles.sectionHeading, { color: colors.text }]}>My Posts</Text>
-
-      {myPosts.length === 0 && (
-        <Text style={[styles.emptyText, { color: colors.subtext }]}>
-          You haven't posted any projects yet.
-        </Text>
-      )}
-    </View>
+  // RENDER SHOWCASE
+  const renderShowcase = ({ item }) => (
+    <ProjectCard
+      item={item}
+      colors={colors}
+      onPress={() => setSelectedProject(item)}
+      showActions={true}
+      liked={isPostLiked(item) || !!likedPosts[item.id]}
+      onLike={() => toggleLike(item.id)}
+      likeCount={item.likes?.length || 0}
+      onShare={() => sharePost(item)}
+      onComment={() => openComments(item)}
+    />
   );
 
   return (
-    <SafeAreaView style={[styles.mainContainer, { backgroundColor: colors.background }]}>
-      <View
-        style={[
-          styles.header,
-          { backgroundColor: colors.card, borderBottomColor: colors.border },
-        ]}
-      >
-        <TouchableOpacity onPress={() => navigation?.openDrawer()}>
-          <Text style={[styles.menuIcon, { color: colors.text }]}>☰</Text>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+
+      {/* HEADER */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.openDrawer()}>
+          <Ionicons name="menu" size={26} color={colors.text} />
         </TouchableOpacity>
 
-        <Text style={[styles.headerTitle, { color: colors.text }]}>My Profile</Text>
+        <Text style={{ color: colors.text, fontWeight: "bold" }}>
+          Profile
+        </Text>
 
         <TouchableOpacity onPress={toggleTheme}>
           <Ionicons
             name={isDarkMode ? "sunny" : "moon"}
-            size={24}
+            size={22}
             color={colors.primary}
           />
         </TouchableOpacity>
       </View>
 
-      <FlatList
-        data={myPosts}
-        keyExtractor={(item) => item.id}
-        extraData={{isEditing, profile, image }}
-        ListHeaderComponent={renderHeader()}
-        renderItem={({ item }) => (
-          <ProjectCard
-            item={item}
-            colors={colors}
-            onPress={() => setSelectedProject(item)}
-            onUserPress={null}
-            showActions={true}
-            liked={!!likedPosts[item.id]}
-            onLike={() => toggleLike(item.id)}
-            onShare={() => sharePost(item)}
-            onComment={() => openComments(item)}
-            showMenu={true}
-            onMenuPress={() => {
-              setActivePostId(item.id);
-              setMenuVisible(true);
-            }}
-            disableAutoPlay={!!selectedProject}
-          />
-        )}
-        contentContainerStyle={{ paddingBottom: 40 }}
-        showsVerticalScrollIndicator={false}
-      />
+      {/* PROFILE SECTION */}
+      <View style={styles.profileSection}>
 
-
-      <Modal transparent={true} visible={menuVisible} animationType="fade">
-        <TouchableWithoutFeedback onPress={() => setMenuVisible(false)}>
-          <View style={styles.menuOverlay}>
-            <View style={[styles.menuBox, { backgroundColor: colors.card }]}>
-              <TouchableOpacity
-                style={styles.menuAction}
-                onPress={() => deletePost(activePostId)}
-              >
-                <Text style={styles.menuDeleteText}>Delete Post</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.menuAction}
-                onPress={() => setMenuVisible(false)}
-              >
-                <Text style={[styles.menuCancelText, { color: colors.text }]}>
-                  Cancel
-                </Text>
-              </TouchableOpacity>
-            </View>
+        {/* IMAGE */}
+        <TouchableOpacity onPress={openImageOptions}>
+          <View style={[styles.avatarGlow, { shadowColor: colors.primary }]}>
+            <Image
+              source={
+                image
+                  ? { uri: image }
+                  : { uri: "https://placedog.net/500/500" }
+              }
+              style={styles.avatar}
+            />
           </View>
-        </TouchableWithoutFeedback>
-      </Modal>
+        </TouchableOpacity>
+
+        {/* NAME */}
+        {isEditing ? (
+          <TextInput
+            value={profile.name}
+            onChangeText={(t) => setProfile({ ...profile, name: t })}
+            style={[styles.input, themedInput(colors)]}
+            placeholder="Name"
+            placeholderTextColor={colors.subtext}
+          />
+        ) : (
+          <Text style={[styles.name, { color: colors.text }]}>
+            {profile.name || "Your Name"}
+          </Text>
+        )}
+
+        {/* BIO */}
+        {isEditing ? (
+          <TextInput
+            value={profile.bio}
+            onChangeText={(t) => setProfile({ ...profile, bio: t })}
+            style={[styles.input, themedInput(colors)]}
+            placeholder="Tell us about yourself..."
+            placeholderTextColor={colors.subtext}
+            multiline
+          />
+        ) : profile.bio ? (
+          <Text style={{ color: colors.subtext }}>{profile.bio}</Text>
+        ) : null}
+
+        {/* GITHUB */}
+        {isEditing ? (
+          <TextInput
+            value={profile.github}
+            onChangeText={(t) => setProfile({ ...profile, github: t })}
+            style={[styles.input, themedInput(colors)]}
+            placeholder="GitHub URL"
+            placeholderTextColor={colors.subtext}
+          />
+        ) : profile.github ? (
+          <TouchableOpacity onPress={() => openLink(profile.github)}>
+            <Text style={styles.linkText}>GitHub</Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {/* LINKEDIN */}
+        {isEditing ? (
+          <TextInput
+            value={profile.linkedin}
+            onChangeText={(t) => setProfile({ ...profile, linkedin: t })}
+            style={[styles.input, themedInput(colors)]}
+            placeholder="LinkedIn URL"
+            placeholderTextColor={colors.subtext}
+          />
+        ) : profile.linkedin ? (
+          <TouchableOpacity onPress={() => openLink(profile.linkedin)}>
+            <Text style={styles.linkText}>LinkedIn</Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {/* EDIT BUTTON */}
+        <TouchableOpacity
+          onPress={handleEditPress}
+          style={[styles.editBtn, { backgroundColor: colors.primary }]}
+        >
+          <Text style={{ color: "#fff", fontWeight: "bold" }}>
+            {isEditing ? "Save Profile" : "Edit Profile"}
+          </Text>
+        </TouchableOpacity>
+
+        {/* STATS */}
+        <Text style={{ color: colors.text, marginTop: 10 }}>
+          {myPosts.length} Posts
+        </Text>
+      </View>
+
+      {/* TOGGLE */}
+      <View style={styles.toggle}>
+        <TouchableOpacity onPress={() => setViewMode("grid")}>
+          <Ionicons name="grid" size={24} color={colors.primary} />
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => setViewMode("showcase")}>
+          <Ionicons name="play" size={24} color={colors.primary} />
+        </TouchableOpacity>
+      </View>
+
+      {/* POSTS */}
+      {viewMode === "grid" ? (
+        <FlatList
+          key="grid"
+          data={myPosts}
+          renderItem={renderGrid}
+          numColumns={2}
+          keyExtractor={(i) => i.id}
+        />
+      ) : (
+        <FlatList
+          key="showcase"
+          data={myPosts}
+          renderItem={renderShowcase}
+          keyExtractor={(i) => i.id}
+        />
+      )}
 
       <ProjectDetailModal
         visible={!!selectedProject}
@@ -478,7 +456,7 @@ const handleEditPress = () => {
       <CommentsModal
         visible={isCommentsVisible}
         onClose={closeComments}
-        comments={commentsByPost[activeCommentPost?.id] ?? []}
+        comments={myPosts.find((p) => p.id === activeCommentPost?.id)?.comments ?? []}
         commentText={commentText}
         setCommentText={setCommentText}
         onSubmit={addComment}
@@ -488,125 +466,63 @@ const handleEditPress = () => {
   );
 }
 
+const themedInput = (colors) => ({
+  backgroundColor: colors.card,
+  color: colors.text,
+  borderColor: colors.border || "rgba(255,255,255,0.2)",
+});
+
 const styles = StyleSheet.create({
-  mainContainer: {
-    flex: 1,
-  },
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 15,
-    borderBottomWidth: 1,
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
-  menuIcon: {
-    fontSize: 32,
-    fontWeight: 'bold',
-  },
-  container: {
+    flexDirection: "row",
+    justifyContent: "space-between",
     padding: 20,
   },
-  imageContainer: {
+  profileSection: {
     alignItems: "center",
-    marginVertical: 30,
   },
-  imageWrapper: {
-    position: "relative",
+  avatarGlow: {
+    shadowOpacity: 0.6,
+    shadowRadius: 20,
+    elevation: 10,
   },
-  profileImage: {
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    backgroundColor: '#ccc',
+  avatar: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
   },
-  editButton: {
-    position: "absolute",
-    bottom: 5,
-    right: 5,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: "center",
-    alignItems: "center",
-    elevation: 4,
-  },
-  editButtonText: {
-    color: "#fff",
+  name: {
     fontSize: 18,
-  },
-  bottomEditButton: {
-    marginTop: 30,
-    marginBottom: 40,
-    alignSelf: "center",
-    paddingVertical: 12,
-    paddingHorizontal: 40,
-    borderRadius: 25,
-    elevation: 2,
-  },
-  bottomEditText: {
-    fontSize: 16,
-    fontWeight: "600",
-  },
-  emptyText: {
-    fontSize: 15,
-    marginBottom: 10,
-  },
-  sectionHeading: {
-    fontSize: 22,
-    fontWeight: "800",
-    marginTop: 10,
-    marginBottom: 10,
-  },
-  fieldContainer: {
-    marginBottom: 18,
-  },
-  smallLabel: {
-   fontSize: 12,
-    color: "#888",
-    marginBottom: 4,
-   marginLeft: 8,
-  },
-  fieldBox: {
-    backgroundColor: "#f2f2f2",
-    borderRadius: 10,
-    paddingVertical: 14,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: "#e0e0e0",
-  },
-  fieldValue: {
-    fontSize: 16,
-    color: "#222",
-  },
-  menuOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  menuBox: {
-    padding: 20,
-    borderRadius: 15,
-    width: 200,
-  },
-  menuAction: {
-    padding: 10,
-  },
-  menuDeleteText: {
-    color: "red",
     fontWeight: "bold",
-    textAlign: "center",
+    marginTop: 10,
   },
-  menuCancelText: {
-    textAlign: "center",
+  input: {
+    borderWidth: 1,
+    width: "80%",
+    padding: 12,
+    borderRadius: 12,
+    marginTop: 10,
+  },
+  editBtn: {
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 10,
+  },
+  toggle: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 40,
+    marginVertical: 10,
+  },
+  gridVideo: {
+    width: width / 2 - 10,
+    height: 200,
+    margin: 5,
+    borderRadius: 10,
   },
   linkText: {
-    fontSize: 16,
-    textDecorationLine: "underline",
+    color: "#6366f1",
+    marginTop: 5,
+    fontWeight: "600",
   },
 });

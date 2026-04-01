@@ -14,6 +14,30 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
+
+function formatCommentTime(timestamp) {
+  if (!timestamp) return "";
+
+  let date;
+
+  if (typeof timestamp === "string") {
+    date = new Date(timestamp);
+  } else if (timestamp?.toDate) {
+    date = timestamp.toDate(); 
+  } else {
+    date = new Date(timestamp);
+  }
+
+  return date.toLocaleString("en-US", {
+    month: "short", 
+    day: "numeric",  
+    year: "numeric", 
+    hour: "numeric", 
+    minute: "2-digit",
+    hour12: true,     
+  });
+}
+
 export default function CommentsModal({
   visible,
   onClose,
@@ -49,7 +73,7 @@ export default function CommentsModal({
 
               <FlatList
                 data={comments}
-                keyExtractor={(item) => item.id}
+                keyExtractor={(item, index) => item.id || item.time || index.toString()}
                 keyboardShouldPersistTaps="handled"
                 ListEmptyComponent={
                   <Text style={{ marginTop: 20, color: colors.subtext }}>
@@ -59,13 +83,13 @@ export default function CommentsModal({
                 renderItem={({ item }) => (
                   <View style={styles.commentRow}>
                     <Text style={[styles.commentUser, { color: colors.text }]}>
-                      {item.user}
+                      {item.userName || "User"}
                     </Text>
                     <Text style={[styles.commentBody, { color: colors.text }]}>
                       {item.text}
                     </Text>
                     <Text style={[styles.commentTime, { color: colors.subtext }]}>
-                      {item.time}
+                      {formatCommentTime(item.time)}
                     </Text>
                   </View>
                 )}

@@ -1,6 +1,6 @@
-import React from "react";
+import React, {useState} from "react";
 import { View, Text, TouchableOpacity, StyleSheet, FlatList, Dimensions, Image, Pressable } from "react-native";
-import { Video, ResizeMode } from "expo-av";
+import { Video, ResizeMode, Audio } from "expo-av";
 import { Ionicons } from "@expo/vector-icons";
 
 import Animated, { 
@@ -20,6 +20,7 @@ export default function ProjectCard({
   onUserPress,
   showActions = false,
   liked = false,
+  likeCount = 0,
   onLike,
   onShare,
   onComment,
@@ -27,11 +28,13 @@ export default function ProjectCard({
   onMenuPress,
   disableAutoPlay = false,
 }) {
+
+  const [isPlaying, setIsPlaying] = React.useState(false);
   
   // --- ANIMATION SHARED VALUES ---
   const scale = useSharedValue(1);
   const opacity = useSharedValue(1);
-  const borderOpacity = useSharedValue(0.1); // Subtle resting border
+  const borderOpacity = useSharedValue(0.1);
   const borderWidth = useSharedValue(1);
   
   const heartScale = useSharedValue(1);
@@ -119,19 +122,24 @@ export default function ProjectCard({
     <View style={styles.mediaWrapper}>
       {media.type === 'video' ? (
         <View style={styles.videoContainer}>
-          <Video
-            source={{ uri: media.uri }}
-            style={styles.videoThumbnail}
-            resizeMode={ResizeMode.CONTAIN}
-            isLooping
-            shouldPlay={!disableAutoPlay}
-            isMuted={false}
-            useNativeControls={false}
-            volume={1.0}
-          />
-          <View style={styles.playOverlay}>
-            <Ionicons name="play" size={40} color="rgba(255,255,255,0.7)" />
-          </View>
+          <TouchableOpacity onPress={() => setIsPlaying(prev => !prev)} style={styles.videoContainer}>
+            <Video
+              source={{ uri: media.uri }}
+              style={styles.videoThumbnail}
+              resizeMode={ResizeMode.CONTAIN}
+              isLooping
+              shouldPlay={isPlaying}
+              isMuted={false}
+              volume={1}
+              useNativeControls={false}
+            />
+            {/* Now inside the touchable */}
+            {!isPlaying && (
+              <View style={styles.playOverlay}>
+                <Ionicons name="play" size={40} color="rgba(255,255,255,0.7)" />
+              </View>
+            )}
+          </TouchableOpacity>
         </View>
       ) : (
         <Image
@@ -199,6 +207,11 @@ export default function ProjectCard({
           >
             {item.description}
           </Text>
+          {item.uploading && (
+          <Text style={{ color: "orange", marginTop: 6, fontWeight: "600" }}>
+            Uploading...
+          </Text>
+        )}
         </View>
       </Pressable>
 
@@ -227,6 +240,9 @@ export default function ProjectCard({
                   color={liked ? "#ff2d55" : colors.text}
                 />
               </Animated.View>
+              <Text style={[styles.likeCountText, { color: colors.text }]}>
+                {likeCount}
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity onPress={handleCommentPress} style={styles.actionBtn}>
@@ -361,5 +377,9 @@ const styles = StyleSheet.create({
   actionBtn: { 
     justifyContent: 'center', 
     alignItems: 'center' 
+  },
+  likeCountText: {
+    fontSize: 15,
+    fontWeight: "600",
   },
 });

@@ -164,8 +164,7 @@ const EventsScreen = ({ navigation }) => {
       <View style={[styles.header, { borderBottomColor: colors.border }]}>
         <TouchableOpacity onPress={() => navigation?.openDrawer()}>
           <View style={styles.menuIconContainer}>
-            <View style={[styles.menuBar, {backgroundColor: colors.text}]} />
-            <View style={[styles.menuBar, {width: 15, alignSelf: 'flex-end', backgroundColor: colors.text}]} />
+           <Ionicons name="menu-outline" size={30} color={colors.text} />
           </View>
         </TouchableOpacity>
 
