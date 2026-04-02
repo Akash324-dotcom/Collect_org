@@ -348,75 +348,83 @@ export default function Project_Showcase({ navigation, route }) {
   }));
 
   const recordVideo = async () => {
-    const [cameraPermission, audioPermission] = await Promise.all([
-      ImagePicker.requestCameraPermissionsAsync(),
-      Audio.requestPermissionsAsync(),
-      ImagePicker.requestMediaLibraryPermissionsAsync(),
-    ]);
+    try {
+      const { status: cameraStatus } = await ImagePicker.requestCameraPermissionsAsync();
+      const { status: audioStatus } = await Audio.requestPermissionsAsync();
 
-    if (cameraPermission.status !== 'granted' || audioPermission.status !== 'granted') {
-      Alert.alert(
-        "Permissions Required",
-        "Camera and microphone access are both needed to record video with audio.",
-        [
-          { text: "Cancel", style: "cancel" },
-          { text: "Open Settings", onPress: () => Linking.openSettings() }
-        ]
-      );
-      return;
-    }
-
-    // Must close modal before launching camera on iOS
-    setIsPostModalVisible(false);
-    await new Promise(resolve => setTimeout(resolve, 600));
-
-    const result = await ImagePicker.launchCameraAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Videos,
-      allowsEditing: true,
-      quality: 0.5,
-      videoMaxDuration: 60,
-    });
-
-    // Reopen modal regardless of result
-    setIsPostModalVisible(true);
-
-    if (!result.canceled) {
-      const video = result.assets[0];
-      if (video.fileSize && video.fileSize > 50 * 1024 * 1024) {
-        Alert.alert("Video too large", "Please select under 50MB");
+      if (cameraStatus !== 'granted' || audioStatus !== 'granted') {
+        Alert.alert("Permission needed", "Camera & mic required");
         return;
       }
-      setSelectedVideo(video);
+
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Videos,
+        allowsEditing: true,
+        quality: 0.5,
+      });
+
+      if (!result.canceled) {
+        const video = result.assets[0];
+
+        if (video.fileSize && video.fileSize > 50 * 1024 * 1024) {
+          Alert.alert("Too large", "Max 50MB");
+          return;
+        }
+
+        setSelectedVideo(video);
+      }
+
+    } catch (e) {
+      console.log("Camera error:", e);
     }
   };
 
   const pickVideoFromLibrary = async () => {
-    setIsPostModalVisible(false);
-    await new Promise(resolve => setTimeout(resolve, 600));
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Videos,
-      allowsEditing: true,
-      quality: 0.5,
-    });
+      if (status !== 'granted') {
+        Alert.alert("Permission needed", "Allow gallery access");
+        return;
+      }
 
-    setIsPostModalVisible(true);
-    if (!result.canceled) setSelectedVideo(result.assets[0]);
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Videos,
+        allowsEditing: true,
+        quality: 0.5,
+      });
+
+      if (!result.canceled) {
+        setSelectedVideo(result.assets[0]);
+      }
+
+    } catch (e) {
+      console.log("Gallery error:", e);
+    }
   };
 
-  // ✅ FIX: Close modal → open photo picker → reopen modal
   const pickPhotos = async () => {
-    setIsPostModalVisible(false);
-    await new Promise(resolve => setTimeout(resolve, 600));
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsMultipleSelection: true,
-      selectionLimit: 5,
-    });
+      if (status !== 'granted') {
+        Alert.alert("Permission needed", "Allow gallery access");
+        return;
+      }
 
-    setIsPostModalVisible(true);
-    if (!result.canceled) setSelectedPhotos(result.assets);
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsMultipleSelection: true,
+        selectionLimit: 5,
+      });
+
+      if (!result.canceled) {
+        setSelectedPhotos(result.assets);
+      }
+
+    } catch (e) {
+      console.log("Photo error:", e);
+    }
   };
 
   const renderItem = ({ item, index }) => (
