@@ -53,7 +53,7 @@ import ProjectDetailModal from "../components/ProjectDetailModal";
 import CommentsModal from "../components/CommentsModal";
 import PostInteractions from "../components/PostInteractions";
 
-import {uploadMediaToR2} from "../services/mediaUpload";
+import {uploadMediaToR2, deleteMediaFromR2} from "../services/mediaUpload";
 
 const { height, width } = Dimensions.get('window');
 
@@ -165,16 +165,66 @@ export default function Project_Showcase({ navigation, route }) {
   }, []);
 
   const deletePost = async (id) => {
-    try {
-      await deleteDoc(doc(db, "posts", id));
-      setPosts((prev) => prev.filter((post) => post.id !== id));
-      setMenuVisible(false);
-      setActivePostId(null);
-    } catch (error) {
-      console.log("Error deleting post:", error);
-      Alert.alert("Error", "Could not delete post.");
-    }
-  };
+  
+  const postToDelete = posts.find((p) => p.id === id);
+  if (!postToDelete) return;
+
+  Alert.alert(
+    "Delete Post",
+    "This will permanently remove the post and all associated media. Continue?",
+    [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            const userId = auth.currentUser?.uid;
+            const deleteRequests = [];
+
+            //Queue the Video for deletion
+            if (postToDelete.videoUri) {
+              const videoKey = extractKeyFromUrl(postToDelete.videoUri);
+              // Only delete if it's a cloud URL (not a local temp URI)
+              if (videoKey && postToDelete.videoUri.includes("http")) {
+                deleteRequests.push(deleteMediaFromR2({ fileKey: videoKey, userId }));
+              }
+            }
+
+            //Queue all Photos for deletion
+            if (postToDelete.photos && postToDelete.photos.length > 0) {
+              postToDelete.photos.forEach((photoUrl) => {
+                const photoKey = extractKeyFromUrl(photoUrl);
+                if (photoKey && photoUrl.includes("http")) {
+                  deleteRequests.push(deleteMediaFromR2({ fileKey: photoKey, userId }));
+                }
+              });
+            }
+
+            // 4. Run all R2 deletions in parallel
+            if (deleteRequests.length > 0) {
+              console.log(`Cleaning up ${deleteRequests.length} files from R2...`);
+              await Promise.all(deleteRequests);
+            }
+
+            // 5. Delete the Firestore document
+            await deleteDoc(doc(db, "posts", id));
+
+            // 6. Update UI state
+            setPosts((prev) => prev.filter((post) => post.id !== id));
+            setMenuVisible(false);
+            setActivePostId(null);
+
+            Alert.alert("Success", "Post and media deleted.");
+          } catch (error) {
+            console.error("Error during full deletion:", error);
+            Alert.alert("Error", "Post removed, but some media files may remain in storage.");
+          }
+        },
+      },
+    ]
+  );
+};
 
   useEffect(() => {
     const enableAudio = async () => {
