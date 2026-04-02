@@ -53,7 +53,7 @@ import ProjectDetailModal from "../components/ProjectDetailModal";
 import CommentsModal from "../components/CommentsModal";
 import PostInteractions from "../components/PostInteractions";
 
-import {uploadMediaToR2, deleteMediaFromR2} from "../services/mediaUpload";
+import {uploadMediaToR2, deleteMediaFromR2, extractKeyFromUrl} from "../services/mediaUpload";
 
 const { height, width } = Dimensions.get('window');
 
@@ -171,7 +171,7 @@ export default function Project_Showcase({ navigation, route }) {
 
   Alert.alert(
     "Delete Post",
-    "This will permanently remove the post and all associated media. Continue?",
+    "This will permanently remove the post. Continue?",
     [
       { text: "Cancel", style: "cancel" },
       {
@@ -185,7 +185,7 @@ export default function Project_Showcase({ navigation, route }) {
             //Queue the Video for deletion
             if (postToDelete.videoUri) {
               const videoKey = extractKeyFromUrl(postToDelete.videoUri);
-              // Only delete if it's a cloud URL (not a local temp URI)
+              
               if (videoKey && postToDelete.videoUri.includes("http")) {
                 deleteRequests.push(deleteMediaFromR2({ fileKey: videoKey, userId }));
               }
@@ -201,21 +201,20 @@ export default function Project_Showcase({ navigation, route }) {
               });
             }
 
-            // 4. Run all R2 deletions in parallel
+            //Run all R2 deletions in parallel
             if (deleteRequests.length > 0) {
               console.log(`Cleaning up ${deleteRequests.length} files from R2...`);
               await Promise.all(deleteRequests);
             }
 
-            // 5. Delete the Firestore document
             await deleteDoc(doc(db, "posts", id));
 
-            // 6. Update UI state
+            
             setPosts((prev) => prev.filter((post) => post.id !== id));
             setMenuVisible(false);
             setActivePostId(null);
 
-            Alert.alert("Success", "Post and media deleted.");
+            Alert.alert("Success", "Post deleted.");
           } catch (error) {
             console.error("Error during full deletion:", error);
             Alert.alert("Error", "Post removed, but some media files may remain in storage.");
