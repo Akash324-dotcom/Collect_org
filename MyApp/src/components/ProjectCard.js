@@ -1,7 +1,9 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, FlatList, Dimensions, Image, Pressable } from "react-native";
 import { Video, ResizeMode } from "expo-av";
 import { Ionicons } from "@expo/vector-icons";
+import { db } from "../../firebaseConfig";
+import { doc, onSnapshot } from "firebase/firestore";
 
 import Animated, {
   useSharedValue,
@@ -213,6 +215,31 @@ export default function ProjectCard({
     </View>
   );
 
+  const LiveAvatar = ({ userId, defaultImage, style }) => {
+    const [liveImage, setLiveImage] = useState(defaultImage);
+
+    useEffect(() => {
+      if (!userId) return;
+      
+      // Listen directly to THIS specific user's document
+      const userRef = doc(db, "users", userId);
+      const unsubscribe = onSnapshot(userRef, (snap) => {
+        if (snap.exists()) {
+          setLiveImage(snap.data().profileImage);
+        }
+      });
+
+      return () => unsubscribe();
+    }, [userId]);
+
+    return (
+      <Image 
+        source={{ uri: liveImage || "https://placedog.net/500/500" }} 
+        style={style} 
+      />
+    );
+  };
+
   return (
     <View style={styles.cardWrapper}>
 
@@ -225,7 +252,11 @@ export default function ProjectCard({
 
           <View style={styles.cardHeader}>
             <TouchableOpacity style={styles.headerLeft} onPress={onUserPress}>
-              <View style={[styles.avatar, { backgroundColor: colors.primary }]} />
+              <LiveAvatar 
+                userId={item.userId} 
+                defaultImage={item.userImage} 
+                style={styles.avatar} 
+              />
               <View>
                 <Text style={[styles.username, { color: colors.text }]}>{item.user}</Text>
                 <Text style={[styles.location, { color: colors.subtext }]}>{item.location}</Text>

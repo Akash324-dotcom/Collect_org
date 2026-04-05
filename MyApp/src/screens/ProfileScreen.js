@@ -15,6 +15,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Video } from "expo-av";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
+import { updateProfile } from "firebase/auth";
+import { uploadMediaToR2 } from "../services/mediaUpload";
 
 import { auth, db } from "../../firebaseConfig";
 import {
@@ -79,7 +81,13 @@ export default function ProfileScreen({ navigation }) {
       const ref = doc(db, "users", user.uid);
       const snap = await getDoc(ref);
 
-      if (snap.exists()) setProfile(snap.data());
+      if (snap.exists()) {
+        const data = snap.data();
+        setProfile(data);
+        if (data.profileImage) {
+          setImage(data.profileImage);
+        }
+      }
     };
 
     fetchProfile();
@@ -149,20 +157,55 @@ export default function ProfileScreen({ navigation }) {
     ]);
   };
 
+  // New helper to handle the R2 upload logic
+  const handleImageUpload = async (uri) => {
+    try {
+      const user = auth.currentUser;
+      if (!user) return;
+
+      // 1. Upload to R2 via your Worker
+      const uploadResult = await uploadMediaToR2({
+        fileUri: uri,
+        userId: user.uid,
+        mimeType: "image/jpeg",
+      });
+
+      const newPhotoUrl = uploadResult.mediaUrl;
+
+      // 2. Update Firestore 'users' document so it persists
+      await setDoc(
+        doc(db, "users", user.uid),
+        { profileImage: newPhotoUrl },
+        { merge: true }
+      );
+
+      // 3. Update Firebase Auth Profile (allows current session access)
+      await updateProfile(user, { photoURL: newPhotoUrl });
+
+      setImage(newPhotoUrl);
+      Alert.alert("Success", "Profile picture updated!");
+    } catch (error) {
+      console.error("Upload Error:", error);
+      Alert.alert("Error", "Failed to upload image to storage.");
+    }
+  };
+
   const takePhoto = async () => {
     const res = await ImagePicker.launchCameraAsync({
       allowsEditing: true,
       aspect: [1, 1],
+      quality: 0.7,
     });
-    if (!res.canceled) setImage(res.assets[0].uri);
+    if (!res.canceled) handleImageUpload(res.assets[0].uri);
   };
 
   const pickImage = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({
       allowsEditing: true,
       aspect: [1, 1],
+      quality: 0.7,
     });
-    if (!res.canceled) setImage(res.assets[0].uri);
+    if (!res.canceled) handleImageUpload(res.assets[0].uri);
   };
 
   // LINK HANDLER

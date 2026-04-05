@@ -83,6 +83,7 @@ export default function Project_Showcase({ navigation, route }) {
   const [selectedVideo, setSelectedVideo] = useState(null);
   const [selectedPhotos, setSelectedPhotos] = useState([]);
   const [currentUserName, setCurrentUserName] = useState("");
+  const [currentUserImage, setCurrentUserImage] = useState(null);
 
 
   // --- ANIMATION VALUES ---
@@ -123,31 +124,49 @@ export default function Project_Showcase({ navigation, route }) {
   }));
 
   useEffect(() => {
-    const loadCurrentUserName = async () => {
+    const loadUserData = async () => {
       try {
         const userRef = doc(db, "users", auth.currentUser.uid);
         const userSnap = await getDoc(userRef);
         if (userSnap.exists()) {
-          setCurrentUserName(userSnap.data().name);
+          const userData = userSnap.data();
+          setCurrentUserName(userData.name);
+          // Correctly set the image from Firestore to your state
+          setCurrentUserImage(userData.profileImage || null); 
         }
       } catch (error) {
-        console.log("Error loading user name:", error);
+        console.log("Error loading user data:", error);
       }
     };
-    loadCurrentUserName();
+    loadUserData();
     fabScale.value = withSpring(1, { damping: 12 });
   }, []);
 
   useEffect(() => {
     const q = query(collection(db, "posts"), orderBy("createdAt", "desc"));
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const fetchedPosts = snapshot.docs.map((docSnap) => {
+    const unsubscribe = onSnapshot(q, async (snapshot) => {
+      const fetchedPosts = await Promise.all(snapshot.docs.map(async (docSnap) => {
         const data = docSnap.data();
+        
+        let liveUserImage = data.userImage;
+
+        try {
+          const userRef = doc(db, "users", data.userId);
+          const userSnap = await getDoc(userRef);
+          
+          if (userSnap.exists()) {
+            liveUserImage = userSnap.data().profileImage || data.userImage;
+          }
+        } catch (error) {
+          console.log("Error fetching live profile pic:", error);
+        }
+
         return {
           id: docSnap.id,
           user: data.userName,
           userId: data.userId,
+          userImage: liveUserImage, // This is now the live R2 link
           description: data.description,
           languages: data.techStack || [],
           videoUri: data.videoUrl,
@@ -157,7 +176,8 @@ export default function Project_Showcase({ navigation, route }) {
           likes: data.likes || [],
           comments: data.comments || [],
         };
-      });
+      }));
+      
       setPosts(fetchedPosts);
     });
 
@@ -266,6 +286,7 @@ export default function Project_Showcase({ navigation, route }) {
       id: tempId,
       user: currentUserName,
       userId,
+      userImage: currentUserImage,
       description: capturedDescription,
       languages: capturedTechStack.split(',').map(s => s.trim()).filter(Boolean),
       videoUri: selectedVideo.uri,
@@ -313,6 +334,7 @@ export default function Project_Showcase({ navigation, route }) {
       const postData = {
         userId,
         userName: currentUserName,
+        userImage: currentUserImage,
         description: capturedDescription,
         techStack: capturedTechStack.split(',').map(s => s.trim()).filter(Boolean),
         videoUrl: uploadedVideo.mediaUrl,
