@@ -46,6 +46,7 @@ export default {
 
     // 3. UPLOAD /upload
     if (request.method === "POST" && url.pathname === "/upload") {
+      const uploadType = request.headers.get("x-upload-type") || "post";
       try {
         const rawContentType = request.headers.get("content-type") || "application/octet-stream";
         const contentType = rawContentType.split(";")[0].trim().toLowerCase();
@@ -64,8 +65,15 @@ export default {
           return Response.json({ success: false, error: "Unsupported type" }, { status: 415, headers: corsHeaders() });
         }
 
-        const postId = crypto.randomUUID();
-        const key = `users/${userId}/posts/${postId}/original.${ext}`;
+      let key;
+      let postId = null;
+
+      if(uploadType === "profile-picture"){
+        key = `users/${userId}/profile/profile-picture.${ext}`;
+      }else{
+        postId = crypto.randomUUID();
+        key = `users/${userId}/posts/${postId}/original.${ext}`;
+      }
 
         await env.MEDIA_BUCKET.put(key, request.body, {
           httpMetadata: { contentType, contentDisposition: "inline" },
