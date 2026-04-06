@@ -18,11 +18,16 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useIsFocused } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import { StatusBar } from 'expo-status-bar';
+import { useTheme } from '../../App';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 const Dashboard = ({ navigation }) => {
+
   const isFocused = useIsFocused();
+  const { colors, isDarkMode, toggleTheme } = useTheme();
+
   const scrollY = useSharedValue(0);
   const contentOpacity = useSharedValue(0);
   const contentTranslateY = useSharedValue(120);
@@ -57,10 +62,19 @@ const Dashboard = ({ navigation }) => {
   });
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: isDarkMode ? '#000' : '#fff' }]}>
+      <StatusBar style={isDarkMode ? 'light' : 'dark'} />
+
       <ImageBackground 
-        source={require('../../assets/Collect_BG.jpg')} 
-        style={styles.fixedBackground}
+        source={
+          isDarkMode
+            ? require('../../assets/Collect_Computer-NoBG.png')
+            : require('../../assets/Collect_BG.jpg')
+        }
+        style={[
+          styles.fixedBackground,
+          { backgroundColor: isDarkMode ? '#000' : '#fff' }
+        ]}
         resizeMode="cover"
       >
         <SafeAreaView style={styles.safeArea}>
@@ -68,7 +82,7 @@ const Dashboard = ({ navigation }) => {
             style={styles.menuButton} 
             onPress={() => navigation.openDrawer()}
           >
-            <Text style={styles.menuIcon}>≡</Text>
+            <Ionicons name="menu-outline" size={30} color={colors.text} />
           </TouchableOpacity>
 
           <Animated.ScrollView 
