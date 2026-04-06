@@ -86,7 +86,8 @@ const EventsScreen = ({ navigation }) => {
 
     if (
       rawCondition.includes('clear') || 
-      rawCondition.includes('sunny') ||  
+      rawCondition.includes('sunny') ||
+      rawCondition.includes('n/a') ||  
       rawCondition === ''
     ) {
       animation = isNight ? require('../../assets/Weather-night.json') : require('../../assets/sunny.json');
@@ -104,7 +105,7 @@ const EventsScreen = ({ navigation }) => {
           : ['#e6e9f0', '#eef1f5'];
       }
     }
-    else if (rawCondition.includes('snow') || rawCondition.includes('ice') || rawCondition.includes('sleet') || rawCondition.includes('n/a') || rawCondition.includes('flurries')) {
+    else if (rawCondition.includes('snow') || rawCondition.includes('ice') || rawCondition.includes('sleet') || rawCondition.includes('flurries')) {
       animation = require('../../assets/Snowflakes.json');
       if (!isDarkMode) gradient = ['#EAEAEA', '#DBDBDB'];
     } 
