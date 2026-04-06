@@ -51,7 +51,6 @@ export default function UserProfileView({ navigation, route }) {
     isPostLiked,
   } = PostInteractions(currentUserName);
 
-  // 🔥 FETCH PROFILE
   useEffect(() => {
     if (!userId) return;
 
@@ -68,6 +67,7 @@ export default function UserProfileView({ navigation, route }) {
             linkedin: data.linkedin || "",
             bio: data.bio || "",
             points: data.points || "",
+            profileImage: data.profileImage || null,
           });
         }
       } catch (e) {
@@ -78,7 +78,6 @@ export default function UserProfileView({ navigation, route }) {
     fetchProfile();
   }, [userId]);
 
-  // 🔥 FETCH POSTS (FIRESTORE)
   useEffect(() => {
     if (!userId) return;
 
@@ -108,7 +107,6 @@ export default function UserProfileView({ navigation, route }) {
     return () => unsubscribe();
   }, [userId]);
 
-  // 🔥 FETCH CURRENT USER NAME (for interactions)
   useEffect(() => {
     const fetchCurrentUser = async () => {
       const current = auth.currentUser;
@@ -123,7 +121,6 @@ export default function UserProfileView({ navigation, route }) {
     fetchCurrentUser();
   }, []);
 
-  // 🔗 LINK HANDLER
   const openLink = async (url) => {
     let final = url.startsWith("http") ? url : `https://${url}`;
     try {
@@ -133,21 +130,21 @@ export default function UserProfileView({ navigation, route }) {
     }
   };
 
-  // 🎯 CLEAN LABEL
   const getLabel = (url) => {
     if (url.includes("github")) return "GitHub";
     if (url.includes("linkedin")) return "LinkedIn";
     return "Website";
   };
 
-  // 🔥 PROFILE HEADER
   const renderHeader = () => (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
 
       {/* IMAGE */}
       <View style={styles.imageContainer}>
         <Image
-          source={{ uri: "https://placedog.net/500/500" }}
+          source={{ 
+            uri: profile.profileImage || "https://placedog.net/500/500" 
+          }}
           style={styles.profileImage}
         />
       </View>

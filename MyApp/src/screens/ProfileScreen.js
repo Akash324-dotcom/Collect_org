@@ -339,7 +339,8 @@ export default function ProfileScreen({ navigation }) {
             placeholderTextColor={colors.subtext}
           />
         ) : profile.linkedin ? (
-          <TouchableOpacity onPress={() => openLink(profile.linkedin)}>
+          <TouchableOpacity onPress={() => openLink(profile.linkedin)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 }}>
+            <Ionicons name="logo-linkedin" size={18} color={colors.primary} />
             <Text style={styles.linkText}>LinkedIn</Text>
           </TouchableOpacity>
         ) : null}

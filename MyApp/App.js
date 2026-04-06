@@ -1,6 +1,6 @@
 import 'react-native-gesture-handler';
 import React, { useState, createContext, useContext, useEffect } from 'react';
-import { Dimensions, StyleSheet, View, Text, TouchableOpacity } from 'react-native';
+import { Dimensions, StyleSheet, View, Text, TouchableOpacity, Image } from 'react-native';
 import * as Linking from 'expo-linking';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationContainer } from '@react-navigation/native';
@@ -126,6 +126,27 @@ const AnimatedScreenWrapper = ({ children }) => {
 function CustomDrawerContent(props) {
   const { colors, isDarkMode, toggleTheme } = useTheme();
   const user = auth.currentUser;
+  
+  const [userData, setUserData] = useState({ name: "", profileImage: null });
+
+  useEffect(() => {
+    if (!user) return;
+
+    const { db } = require("./firebaseConfig");
+    const { doc, onSnapshot } = require("firebase/firestore");
+
+    const unsubscribe = onSnapshot(doc(db, "users", user.uid), (snapshot) => {
+      if (snapshot.exists()) {
+        const data = snapshot.data().profileImage;
+        setUserData({
+          name: data.name || user.displayName || "Creator",
+          profileImage: data.profileImage || null // Ensure this matches your Firestore field
+        });
+      }
+    });
+
+    return () => unsubscribe();
+  }, [user]);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -136,12 +157,22 @@ function CustomDrawerContent(props) {
 
       <DrawerContentScrollView {...props} contentContainerStyle={{ paddingTop: 0 }}>
         <View style={[styles.drawerHeader, { borderBottomColor: colors.border }]}>
-          <View style={[styles.drawerAvatar, { backgroundColor: colors.primary }]}>
-             <Ionicons name="person" size={28} color="white" />
+          {/* UPDATED: Dynamic Image using correctly mapped state key */}
+          <View style={[styles.drawerAvatar, { backgroundColor: colors.primary, overflow: 'hidden' }]}>
+            {userData.profileImage ? (
+              <Image 
+                source={{ uri: userData.profileImage }} 
+                style={{ width: '100%', height: '100%' }} 
+                resizeMode="cover"
+              />
+            ) : (
+              <Ionicons name="person" size={28} color="white" />
+            )}
           </View>
+          
           <View style={styles.headerTextContainer}>
             <Text style={[styles.userName, { color: colors.text }]} numberOfLines={1}>
-              {user?.displayName || "Creator"}
+              {userData.name}
             </Text>
             <Text style={[styles.userEmail, { color: colors.subtext }]} numberOfLines={1}>
               {user?.email}
@@ -154,6 +185,7 @@ function CustomDrawerContent(props) {
         </View>
       </DrawerContentScrollView>
 
+      {/* ... rest of your footer code stays the same ... */}
       <View style={[styles.drawerFooter, { borderTopColor: colors.border }]}>
         <TouchableOpacity style={styles.footerAction} onPress={toggleTheme}>
           <View style={[styles.footerIconBox, { backgroundColor: isDarkMode ? '#2C2C2E' : '#E9E9EB' }]}>

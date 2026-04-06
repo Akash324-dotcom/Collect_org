@@ -131,7 +131,6 @@ export default function Project_Showcase({ navigation, route }) {
         if (userSnap.exists()) {
           const userData = userSnap.data();
           setCurrentUserName(userData.name);
-          // Correctly set the image from Firestore to your state
           setCurrentUserImage(userData.profileImage || null); 
         }
       } catch (error) {
@@ -166,7 +165,7 @@ export default function Project_Showcase({ navigation, route }) {
           id: docSnap.id,
           user: data.userName,
           userId: data.userId,
-          userImage: liveUserImage, // This is now the live R2 link
+          userImage: liveUserImage, 
           description: data.description,
           languages: data.techStack || [],
           videoUri: data.videoUrl,
@@ -278,7 +277,6 @@ export default function Project_Showcase({ navigation, route }) {
 
     const tempId = "temp-" + Date.now();
 
-    // Capture these NOW before clearing state
     const capturedDescription = description;
     const capturedTechStack = techStack;
 
@@ -304,7 +302,6 @@ export default function Project_Showcase({ navigation, route }) {
     setDescription("");
     setTechStack("");
 
-    // Pass captured values to avoid stale closure bug
     uploadInBackground(tempId, selectedVideo, selectedPhotos, userId, capturedDescription, capturedTechStack);
   };
 
