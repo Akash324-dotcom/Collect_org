@@ -137,10 +137,11 @@ function CustomDrawerContent(props) {
 
     const unsubscribe = onSnapshot(doc(db, "users", user.uid), (snapshot) => {
       if (snapshot.exists()) {
-        const data = snapshot.data().profileImage;
+        const fullData = snapshot.data();
+        console.log("Drawer synced with Firestore:", fullData.profileImage);
         setUserData({
-          name: data.name || user.displayName || "Creator",
-          profileImage: data.profileImage || null // Ensure this matches your Firestore field
+          name: fullData.name || user.displayName || "Creator",
+          profileImage: fullData.profileImage || null 
         });
       }
     });
