@@ -3,13 +3,14 @@ import { View, Text, TextInput, Pressable, StyleSheet, Alert, SafeAreaView, Imag
 import { createUserWithEmailAndPassword, updateProfile, sendEmailVerification, signOut } from "firebase/auth";
 import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "../../firebaseConfig";
-
+import { useTheme } from "../../App";
 
 const emailOk = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(email.trim());
 const passwordOk = (pw) => pw.length >= 8 && /[a-z]/.test(pw) && /[A-Z]/.test(pw) && /\d/.test(pw) && /[^A-Za-z0-9]/.test(pw);
 const passwordHint = "Password must be 8+ chars and include upper, lower, number, and symbol.";
 
 export default function SignupScreen({ navigation }) {
+  const { colors } = useTheme();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -95,7 +96,7 @@ export default function SignupScreen({ navigation }) {
           <Text style={styles.tagline}>Create an account to join the community.</Text>
         </View>
 
-    <View style={styles.card}>
+    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
       <Text style={styles.label}>Name</Text>
       <TextInput
         style={styles.input}
@@ -224,9 +225,7 @@ const styles = StyleSheet.create({
   },
 
   card: {
-    backgroundColor: "#aaaaaa",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.12)",
     borderRadius: 18,
     padding: 16,
     

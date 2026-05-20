@@ -146,6 +146,7 @@ export default function SearchScreen({ navigation }) {
             showActions={true}
             liked={isPostLiked(item) || !!likedPosts[item.id]}
             onLike={() => toggleLike(item.id)}
+            likeCount={item.likes?.length || 0}
             onShare={() => sharePost(item)}
             onComment={() => openComments(item)}
             disableAutoPlay={!!selectedProject}
