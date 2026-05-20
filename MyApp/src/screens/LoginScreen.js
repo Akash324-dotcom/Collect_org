@@ -2,8 +2,10 @@ import React, { useState } from "react";
 import { View, Text, TextInput, Pressable, StyleSheet, Alert, SafeAreaView, Image, ImageBackground, TouchableOpacity } from "react-native";
 import { signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from "firebase/auth";
 import { auth } from "../../firebaseConfig";
+import { useTheme } from "../../App";
 
 export default function LoginScreen({ navigation }) {
+  const { colors } = useTheme();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -83,7 +85,7 @@ export default function LoginScreen({ navigation }) {
             <Text style={styles.tagline}>Log in to continue building with the community</Text>
                       </View>
 
-          <View style={styles.card}>
+          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={styles.label}>Email</Text>
             <TextInput
               style={styles.input}
@@ -189,9 +191,7 @@ const styles = StyleSheet.create({
   },
 
   card: {
-    backgroundColor: "#aaaaaa",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.12)",
     borderRadius: 18,
     padding: 16,
   },
