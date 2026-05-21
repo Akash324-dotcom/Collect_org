@@ -29,7 +29,6 @@ export default function UserProfileView({ navigation, route }) {
     github: "",
     linkedin: "",
     bio: "",
-    points: "",
   });
 
   const [userPosts, setUserPosts] = useState([]);
@@ -66,7 +65,6 @@ export default function UserProfileView({ navigation, route }) {
             github: data.github || "",
             linkedin: data.linkedin || "",
             bio: data.bio || "",
-            points: data.points || "",
             profileImage: data.profileImage || null,
           });
         }
